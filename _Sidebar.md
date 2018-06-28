@@ -1,5 +1,5 @@
-- [Getting started](Home)
-- [Configuring ProxySQL](Configuring-ProxySQL)
+- [快速开始](Home)
+- [配置使用ProxySQL](Configuring-ProxySQL)
   - [Global Variables](Global-variables)
   - [MySQL Server configuration](MySQL-Server-Configuration)
   - [Users configuration](Users-configuration)
