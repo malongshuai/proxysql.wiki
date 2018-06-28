@@ -1,4 +1,4 @@
-Multi layer configuration system
+多层次配置系统
 ================================
 
 ProxySQL has a complex yet easy-to-use configuration system suited to serve the following needs:
