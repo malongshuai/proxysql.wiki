@@ -1,22 +1,20 @@
-[TOC]
-
-Getting started
+快速开始
 ===============
 
-### Installation
-Released packages can be found here: https://github.com/sysown/proxysql/releases
+### 安装
+下载ProxySQL安装包: https://github.com/sysown/proxysql/releases
 
-Just download a package and use your systems package manager to install it:
+下载之后，使用操作系统的包管理器来安装它：
 ```bash
 wget https://github.com/sysown/proxysql/releases/download/v1.4.9/proxysql_1.4.9-ubuntu16_amd64.deb
 dpkg -i proxysql_1.4.9-ubuntu16_amd64.deb
 ```
 
-Alternatively you can also use the available repositories:
+也可以使用仓库来安装：
 
 #### Ubuntu / Debian:
 
-Adding repository:
+添加仓库：
 ```bash
 apt-get install -y lsb-release
 wget -O - 'http://repo.proxysql.com/ProxySQL/repo_pub_key' | apt-key add -
@@ -24,7 +22,7 @@ echo deb http://repo.proxysql.com/ProxySQL/proxysql-1.4.x/$(lsb_release -sc)/ ./
 | tee /etc/apt/sources.list.d/proxysql.list
 ```
 
-Installing:
+安装：
 ```bash
 apt-get update
 apt-get install proxysql OR apt-get install proxysql=version
@@ -32,7 +30,7 @@ apt-get install proxysql OR apt-get install proxysql=version
 
 #### Red Hat / CentOS:
 
-Adding repository:
+添加仓库：
 ```bash
 cat <<EOF | tee /etc/yum.repos.d/proxysql.repo
 [proxysql_repo]
@@ -43,39 +41,39 @@ gpgkey=http://repo.proxysql.com/ProxySQL/repo_pub_key
 EOF
 ```
 
-Installing:
+安装：
 ```bash
 yum install proxysql OR yum install proxysql-version
 ```
 
-### Service management
-Once the software is installed, you can use the `service` command to start or stop it.  
-#### Starting ProxySQL:
+### ProxySQL服务管理
+ProxySQL安装好后，可以使用 `service` 来启动和停止它：  
+#### 启动 ProxySQL：
 ```bash
 service proxysql start
 ```
-#### Stopping ProxySQL:
+#### 停止 ProxySQL：
 ```bash
 service proxysql stop
 ```
 
-### Upgrades
-Just install the new package and restart ProxySQL:
+### ProxySQL升级
+只需安装新的ProxySQL版本然后重启即可：
 ```bash
 wget https://github.com/sysown/proxysql/releases/download/v1.4.9/proxysql_1.4.9-ubuntu16_amd64.deb
 dpkg -i proxysql_1.4.9-ubuntu16_amd64.deb
 service proxysql restart
 ```
 
-### How to check the ProxySQL version
+### 查看ProxySQL的版本
 ```bash
 $ proxysql --version
 ```
 ```bash
 ProxySQL version v1.4.9-1.1, codename Truls
 ```
-A debug version has `_DEBUG` in its version string.
-It is slower than non-debug version, but easier to debug in case of failures.
+在版本号中有 `_DEBUG` 字符串的表示它是调试版本。
+调试版本比非调试版本要慢，但是在出现故障时更容易调试。
 ```bash
 $ proxysql --version
 ```
@@ -84,15 +82,15 @@ Main init phase0 completed in 0.000146 secs.
 ProxySQL version v1.4.9-1.1_DEBUG, codename Truls
 ```
 
-### Configuring ProxySQL via the `admin interface`
+### 通过`admin interface`配置ProxySQL
 
-First of all, bear in mind that the best way to configure ProxySQL is through its admin interface. This lends itself to online configuration (without having to restart the proxy) via SQL queries to its admin database. It's an effective way to configure it both manually and in an automated fashion.
+首先，请记住，配置ProxySQL的最佳方式是通过它的管理接口(admin interface)。这样可以通过SQL查询它的管理数据库实现在线配置(无需重启ProxySQL)。这种配置方式非常有效。
 
-As a secondary way to configure it, we have the configuration file. 
+第二种配置方式是使用配置文件。
 
-#### Configuring ProxySQL through the admin interface
+#### 通过管理接口配置ProxySQL
 
-To log into the admin interface (with the default credentials) use a mysql client and connect using the following `admin` credentials locally on port (6032):
+可以使用mysql客户端来连接管理接口，以下是使用`admin`凭据连接到本地6032端口的管理接口：
 ```bash
 $ mysql -u admin -padmin -h 127.0.0.1 -P6032 --prompt='Admin> '
 Warning: Using a password on the command line interface can be insecure.
@@ -111,9 +109,9 @@ Type 'help;' or '\h' for help. Type '\c' to clear the current input statement.
 Admin>
 ```
 
-note: If your MySQL client version is version 8.04 or higher add `--default-auth=mysql_native_password` to the above command to connect to the admin interface.
+注意：如果你的MySQL客户端版本为8.04或更高版本，需要在上面连接到管理接口的命令行上加上`--default-auth=mysql_native_password`。
 
-Once connected to the admin interface, you will have a list of databases and tables at your disposal that can be queried using the SQL language:
+连接到管理界面后，可以列出你允许使用SQL语言进行查询的数据库和表的列表：
 ```mysql
 Admin> SHOW DATABASES;
 +-----+---------+-------------------------------+
@@ -126,18 +124,18 @@ Admin> SHOW DATABASES;
 +-----+---------+-------------------------------+
 4 rows in set (0.00 sec)
 ```
-This will allow you to control the list of the backend servers, how traffic is routed to them, and other important settings (such as caching, access control, etc). Once you've made modifications to the in-memory data structure, you must load the new configuration to the runtime, or persist the new settings to disk (so that they are still there after a restart of the proxy). A detailed tutorial on how to configure ProxySQL through the Admin interface is available [here](https://github.com/sysown/proxysql/wiki/ProxySQL-Configuration).
+这些是你能控制的后端服务器节点，一些请求以及设置(如缓存、访问控制列表等)会路由到这些节点上。当在内存中修改了这些数据结构，必须为运行时环境加载新的配置，或者将设置持久化到磁盘(这样即使重启ProxySQL，这些配置也都还在)。关于管理接口配置ProxySQL更详细的内容，参见：[here](https://github.com/sysown/proxysql/wiki/ProxySQL-Configuration)。
 
-#### Configuring ProxySQL through the config file
+#### 通过配置文件配置ProxySQL
 
-Even though the config file should only be regarded as a secondary way to configure the proxy, we must not discard its value as a valid way to bootstrap a fresh ProxySQL install.
+尽管通过配置文件配置ProxySQL只是一种辅助方式，我们也无法忽略它的价值，因为引导新安装的ProxySQL的启动，需要它。
 
-Let's quickly go over the main sections of the configuration file (this overview serves as a very high level overview of ProxySQL configuration).
+让我们快速浏览一下配置文件的主要部分(这个概述是对ProxySQL配置的一个非常高级的概述)。
 
-Top-level sections:
-* `admin_variables`: contains global variables that control the functionality of the admin interface.
-* `mysql_variables`: contains global variables that control the functionality for handling the incoming MySQL traffic.
-* `mysql_servers`: contains rows for the `mysql_servers` table from the admin interface. Basically, these define the backend servers towards which the incoming MySQL traffic is routed. Rows are encoded as per the `.cfg` file format, here is an example:
+顶级sections：
+* `admin_variables`：包含控制管理接口功能的全局变量。
+* `mysql_variables`：包含控制"处理MySQL流入流量功能"的全局变量。
+* `mysql_servers`：包含管理接口中`mysql_servers`表的行。它们定义了MySQL流量要路由到的后端服务器。行按照`.cfg`文件格式进行编写，例如：
 	
 	```bash
 	mysql_servers =
@@ -150,7 +148,7 @@ Top-level sections:
 		}
 	)
 	```
-* `mysql_users`: contains rows for the `mysql_users` table from the admin interface. Basically, these define the users which can connect to the proxy, and the users with which the proxy can connect to the backend servers. Rows are encoded as per the `.cfg` file format, here is an example:
+* `mysql_users`：包含管理接口中`mysql_users`表的行。它们定义了谁可以连接到ProxySQL，以及ProxySQL用哪个用户连接后端服务器。行按照`.cfg`文件格式进行编写，例如：
 	
 	```bash
 	mysql_users:
@@ -165,7 +163,7 @@ Top-level sections:
 		}
 	)
 	```
-* `mysql_query_rules`: contains rows for the `mysql_query_rules` table from the admin interface. Basically, these define the rules used to classify and route the incoming MySQL traffic, according to various criteria (patterns matched, user used to run the query, etc.). Rows are encoded as per the `.cfg` file format, here is an example (Note: the example is a very generic query routing rule and it is recommended to create specific rules for queries rather than using a generic rule such as this):
+* `mysql_query_rules`：包含管理接口中`mysql_query_rules`表的行。它们根据各种标准(pattern匹配，执行查询的用户身份，等等)定义了对MySQL流量的分类和路由规则。行按照`.cfg`文件格式进行编写，例如(注意：这个示例是一个非常通用的查询路由规则，强烈建议创建专门的查询规则替代这个通用规则)：
 	
 	```bash
 	mysql_query_rules:
@@ -186,5 +184,5 @@ Top-level sections:
 		}
 	)
 	```
-* top-level configuration item: `datadir`, as a string, to point to the data dir.
+* top-level configuration item：`datadir`指定数据目录的路径。
 
