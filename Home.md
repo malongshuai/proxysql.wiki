@@ -184,5 +184,5 @@ Admin> SHOW DATABASES;
 		}
 	)
 	```
-* top-level configuration item：`datadir`指定数据目录的路径。
+* 顶级配置项：`datadir`指定数据目录的路径。
 
