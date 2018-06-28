@@ -1,3 +1,5 @@
+[TOC]
+
 Getting started
 ===============
 
