@@ -66,7 +66,7 @@ mysql> select * from global_variables limit 3;
 
 __DISK__ 和 __CONFIG FILE__
 
-__DISK__ 表示的是一个在磁盘上的SQLite3数据库，默认位置为`$(DATADIR)/proxysql.db`。重启时，那些没有持久化到磁盘的内存配置会丢失，因此有必要将内存中的配置持久化到 __DISK__。__CONFIG__文件是传统的配置文件，下一节我们将看到其它和配置层的关系。
+__DISK__ 表示的是一个在磁盘上的SQLite3数据库，默认位置为`$(DATADIR)/proxysql.db`。重启时，那些没有持久化到磁盘的内存配置会丢失，因此有必要将内存中的配置持久化到 __DISK__ 。 __CONFIG__ 文件是传统的配置文件，下一节我们将看到其它和配置层的关系。
 
 下面，我们将描述一些对ProxySQL的基本操作时，每个层次的生命周期。例如：第一次启动ProxySQL(startup)、startup、restart、shutdown等基础操作。
 
