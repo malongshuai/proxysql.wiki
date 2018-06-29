@@ -1,16 +1,13 @@
-ProxySQL is multi-threaded daemon, with one or more threads per module, as already pointed in [ProxySQL Threads](./ProxySQL-Threads).  
-The most critical threads are the the [MySQL Threads](./ProxySQL-Threads#mysql-workers).  
-Although the number of critical sections is limited, few bugs in the past caused unexpected locking issues and stalls.  
-For this reason, ProxySQL 1.4.4 introduces a watchdog that monitors [MySQL Threads](./ProxySQL-Threads#mysql-workers) and [MySQL Auxiliary Threads](./ProxySQL-Threads#mysql-auxiliary-threads)(if enabled). If the watchdog detects that any of these threads are missing heartbeats, it assumes they are blocked and it automatically asserts, resulting in a core dump and an automatic restart from the parent process.  
+ProxySQL是多线程的daemon，每个模块使用一个或多个线程去执行，这在[ProxySQL的线程](./ProxySQL-Threads)中已经说明过了。  
+其中最关键的线程是[MySQL Threads](./ProxySQL-Threads#mysql-workers)。尽管这关键的部分很少出现问题，但过去还是发生了少量的意料之外的bug。
 
-Watchdog is enabled by default.  
-Because each thread should never block for longer than `mysql-poll_timeout` milliseconds (2000 by default), watchdog checks heartbeats every `mysql-poll_timeout`+1000 milliseconds (3 seconds by default, 2000ms + 1000ms): if `restart_on_missing_heartbeats` heartbeats are missing, watchdog triggers an assert.
+基于此，在ProxySQL 1.4.4中引入了一个watchdog(中国人俗称看门狗)，用来监控[MySQL Threads](./ProxySQL-Threads#mysql-workers)以及[MySQL Auxiliary Threads](./ProxySQL-Threads#mysql-auxiliary-threads)(如果启用了该线程的话)。如果watchdog探测到这些线程不再心跳，watchdog将假定它们已被阻塞，于是自动做出断言(assert,译注：编程时经常会做出一些假设，断言就是捕捉这些假设的，可将其看作是异常处理的一种高级方式)，发出一次core dump，并自动从父进程重启这些故障线程。
 
-`restart_on_missing_heartbeats` can only be configured in the global section of configuration file, and its default value is 10.  
-If `restart_on_missing_heartbeats` is set to 0, watchdogs will still perform checks and generates entries in the error log, but it will not assert and it will not restart proxysql.
+默认情况下，Watchdog功能是开启的。因为每个线程的阻塞时长都不应该超过`mysql-poll_timeout`指定的毫秒数(默认值为2000)，watchdog每隔`mysql-poll_timeout`+1000毫秒(默认3秒，2000ms+1000ms)检查一次心跳状况：如果丢失了`restart_on_missing_heartbeats`心跳，watchdog将触发一次断言。
 
-See [Configuration file](./Configuration-file) for details.
+`restart_on_missing_heartbeats`只允许配置在配置文件的全局段落中(global section)，默认值为10。如果将其设置为0，watchdog仍会执行检查并生成完整的error log，但不会进行断言，也不会重启ProxySQL。
 
-### Note on proxysql and gdb
 
-The watchdog module is extremely simple and lock free, therefore it should never block. Nonetheless, the watchdog module has is own heartbeat, therefore is able to detect if proxysql was intentionally blocked, for example with a `SIGSTOP` signal or `SIGINT` signal in `gdb`: if this happens, it will not assert.
+### 注意proxysql和gdb
+
+watchdog模块设计的非常简单，它不使用锁，所以它永远不会被阻塞。尽管如此，watchdog模块还是有它自己的心跳，因此能够探测出ProxySQL是否是故意阻塞的，例如在`gdb`中发送了`SIGSTOP`或`SIGINT`信号：若如此，将不会触发断言。
