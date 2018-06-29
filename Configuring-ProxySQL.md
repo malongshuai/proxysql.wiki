@@ -165,12 +165,12 @@ mysql> show tables;
 要处理MySQL变量(MySQL variables)：
 * [1] LOAD MYSQL VARIABLES FROM MEMORY / LOAD MYSQL VARIABLES TO RUNTIME
   * 将MySQL variables从内存数据库加载到runtime数据结构。
-* [2] SAVE MYSQL VARIABLES FROM MEMORY / SAVE MYSQL VARIABLES TO DISK
-  * 将MySQL variables从内存数据库中持久化到磁盘数据库中。
+* [2] SAVE MYSQL VARIABLES TO MEMORY / SAVE MYSQL VARIABLES FROM RUNTIME
+  * 将MySQL variables从runtime数据结构中持久化到内存数据中。
 * [3] LOAD MYSQL VARIABLES TO MEMORY / LOAD MYSQL VARIABLES FROM DISK
   * 从磁盘数据库中加载MySQL variables到内存数据库中。
-* [4] SAVE MYSQL VARIABLES TO MEMORY / SAVE MYSQL VARIABLES FROM RUNTIME
-  * 将MySQL variables从runtime数据结构中持久化到内存数据中。
+* [4] SAVE MYSQL VARIABLES FROM MEMORY / SAVE MYSQL VARIABLES TO DISK
+  * 将MySQL variables从内存数据库中持久化到磁盘数据库中。
 * [5] LOAD MYSQL VARIABLES FROM CONFIG
   * 从配置文件中加载MySQL variables到内存数据库中。
 
