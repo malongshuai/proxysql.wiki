@@ -46,8 +46,7 @@ __MEMORY__ (有时也称为 *main*) 表示的是通过MySQL兼容接口公开的
 * mysql_servers -- ProxySQL需要连接的后端服务器节点列表。
 * mysql_users -- 连接到ProxySQL的用户及对应密码的列表。注意，ProxySQL也会按照该列表中的用户配置去连接后端服务器节点。
 * mysql_query_rules -- ProxySQL根据这些规则将请求路由到后端服务器。这些规则有时会重写查询语句或者将已执行的结果进行缓存。
-* global_variables -- ProxySQL使用的全局变量列表，以及允许谁可以在runtime环境下进行调整。
-
+* global_variables -- ProxySQL使用的全局变量列表，以及允许谁可以在runtime环境下进行调整。  
 例如：
 ```
 mysql> select * from global_variables limit 3;
