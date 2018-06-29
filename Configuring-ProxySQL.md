@@ -1,14 +1,14 @@
 多层次配置系统
 ================================
 
-ProxySQL has a complex yet easy-to-use configuration system suited to serve the following needs:
-* allowing easy dynamic updates to the configuration (this is to allow ProxySQL users to use it in larger infrastructures where zero-downtime provisioning is required). A MySQL-compatible admin interface is available for this very purpose.
-* allowing as many configuration items as possible to be modified dynamically, without requiring a restartof the ProxySQL process
-* allowing effortless rollback of invalid configuration
+ProxySQL使用复杂但易于使用的配置系统以便满足以下几个需求：
+* 能够简单地动态更新配置文件(主要是为了让ProxySQL在大型生产环境下实现0宕机时间)。兼容MySQL的管理接口可以实现这个目标。
+* 能够动态修改尽可能多的配置项，无需重启ProxySQL。
+* 能够轻松地回滚无效的配置项。
 
-This is achieved through a multi-level configuration system where settings are moved from runtime to memory, and persisted to disk as desired.
+通过一个多级配置系统，将配置从运行时环境移到内存，并在有需求时持久化到磁盘上，这样就能实现上面的需求。
 
-The 3 levels of configuration consist of the following layers:
+这3个层次的组成如下：
 
 ```
 +-------------------------+
@@ -31,24 +31,24 @@ The 3 levels of configuration consist of the following layers:
 
 ```
 
-__RUNTIME__ represents the in-memory data structures of ProxySQL used by threads handling requests. 
+__RUNTIME__ 表示的是ProxySQL线程处理请求时使用的数据结构。
 
-The runtime variables contain: 
-- the actual values defined in the global variables
-- the list of backend servers grouped into hostgroups
-- the list of MySQL users that can connect to the proxy
+runtime类变量包含： 
+- 在全局类变量中定义的实际值。
+- 后端服务器节点分组后，组中的服务器节点列表。
+- 允许连接到ProxySQL的MySQL用户列表。
 
-Note: Operators can never modify the contents of the __RUNTIME__ configuration section directly. They always have to go through the bottom layers.
+注意：无法直接修改 __RUNTIME__ 的配置内容，它们总是从下面的层次一层一层应用到runtime上的。
 
-__MEMORY__ (sometime also referred as *main*) represent an in-memory database which is exposed via a MySQL-compatible interface. Users can connect with a MySQL client to this interface and query the various ProxySQL configuration tables / databases. 
+__MEMORY__ (有时也称为 *main*) 表示的是通过MySQL兼容接口公开的内存数据库。用户可以用MySQL的客户端连接到该接口，并查询ProxySQL的各种配置表或库。
 
-The configuration tables available through this interface are:
-* mysql_servers -- the list of backend servers which ProxySQL connects to
-* mysql_users -- the list of users and their credentials which connect to ProxySQL. Please note that ProxySQL will use the same credentials to connect to the backend servers as well!
-* mysql_query_rules -- the list of query rules which are evaluated when routing traffic to the various backend servers. These rules can also rewrite queries or even cache the result of an executed query.
-* global_variables -- the list of global variables which the proxy is configured to use, and which can be tweaked during runtime. 
+通过该接口可获得的配置表包括：
+* mysql_servers -- ProxySQL需要连接的后端服务器节点列表。
+* mysql_users -- 连接到ProxySQL的用户及对应密码的列表。注意，ProxySQL也会按照该列表中的用户配置去连接后端服务器节点。
+* mysql_query_rules -- ProxySQL根据这些规则将请求路由到后端服务器。这些规则有时会重写查询语句或者将已执行的结果进行缓存。
+* global_variables -- ProxySQL使用的全局变量列表，以及允许谁可以在runtime环境下进行调整。
 
-Examples of global variables:
+例如：
 ```
 mysql> select * from global_variables limit 3;
 +----------------------------------+----------------+
@@ -60,40 +60,42 @@ mysql> select * from global_variables limit 3;
 +----------------------------------+----------------+
 ```
 
-* mysql_collations -- the list of MySQL collations available for the proxy to work with. These are extracted directly from the client library.
-* [only available in debug builds] debug_levels -- the list of types of debug statements that ProxySQL emits together with their verbosity levels. This allows us to easily configure at runtime what kind of statements we have in the log in order to debug different problems. This is available only in debug builds because it can affect performance.
+* mysql_collations -- ProxySQL可用的MySQL排序规则列表。它们是直接从客户端库中提取出来的。
+* [debug版本专有] debug_levels -- ProxySQL发出的调试语句的类型列表及其详细级别。这允许我们在运行时轻松配置日志中有哪些语句，以便调试不同的问题。这只在调试版本中可用，因为它会影响性能。
 
-__DISK__ and __CONFIG FILE__
 
-__DISK__ represents an on-disk SQLite3 database, with the default location at `$(DATADIR)/proxysql.db`. Across restarts, the in-memory configs that were not persisted will be lost. Therefore it is important to persist the configuration into __DISK__ . The __CONFIG__ file is the classical config file, and we'll see the relationship between it and the other configuration layers in the next section.
+__DISK__ 和 __CONFIG FILE__
 
-In the following sections, we'll describe the life-cycle of each of these layers for the basic operations that the daemon goes through: starting up for the first time, starting up, restarting, shutting down, etc.
+__DISK__ 表示的是一个在磁盘上的SQLite3数据库，默认位置为`$(DATADIR)/proxysql.db`。重启时，那些没有持久化到磁盘的内存配置会丢失，因此有必要将内存中的配置持久化到 __DISK__。__CONFIG__文件是传统的配置文件，下一节我们将看到其它和配置层的关系。
+
+下面，我们将描述一些对ProxySQL的基本操作时，每个层次的生命周期。例如：第一次启动ProxySQL(startup)、startup、restart、shutdown等基础操作。
 
 # Startup
 
-At a normal start-up, ProxySQL reads its config file (if present) to determine its datadir.
-What happen next depends from the presence or not of its database file (disk) in its datadir.
+对于一次普通的启动，ProxySQL会读取它的配置文件(如果存在的话)来决定它的datadir。至于下一步会发生什么，取决于在datadir下是否存在它的数据库文件(即那个SQLite3库)。
 
-If the database file is found, ProxySQL initializes its in-memory configuration from the persisted on-disk database. So, disk gets loaded into memory and then propagated towards the runtime configuration.
-If the database file is not found and a config file exists, the config file is parsed and its content is loaded into the in-memory database, to then be both saved on-disk database and loaded at runtime.
-It is important to note that **if a database file is found, the config file is not parsed** . That is, during a normal start-up, ProxySQL initializes its in-memory configuration from the persisted on-disk database ONLY. 
+如果数据库文件存在，则ProxySQL根据该数据库文件中的内容初始化它的内存配置。如果数据库文件不存在，但配置文件存在，将解析配置文件内容并加载到内存数据库中，然后将它持久化到数据库文件中，最后加载到runtime环境。需要注意的是，**如果存在数据库文件，则不会解析传统的配置文件**。因此，对于普通的ProxySQL启动行为，ProxySQL只从数据库文件来初始化它的运行环境。
 
-**Note**: ProxySQL 1.4.4 introduced 2 new [general variables](./Configuration-file#general-variables) that are always parsed from the config file.
+**注意**：ProxySQL 1.4.4引入了两个新的**通用变量(general variables)**，它们一定会从配置文件中解析。以下是一定会从传统配置文件中解析的变量，即使数据库文件已经存在。
 
-# Initial startup (or --initial flag)
+* `datadir`：该变量定义ProxySQL的数据目录，数据库文件、日子还以及其它一些文件都会存放到这个目录下。
+* `restart_on_missing_heartbeats`：(1.4.4版本引入)如果MySQL线程丢失了心跳，ProxySQL将发送一个`SIGABRT`信号并重启这个线程。默认值为10。见[watchdog](https://github.com/sysown/proxysql/wiki/Watchdog)。
+* `execute_on_exit_failure`：(1.4.4版本引入)如果设置了该变量，ProxySQL父进程将在每次ProxySQL崩溃的时候执行已经定义好的脚本。建议使用它来生成一些崩溃时的警告和日志。注意，ProxySQL的重启速度可能只有几毫秒，因此很多其它的监控工具可能无法探测到ProxySQL的一次普通故障，此时可使用该变量。
 
-At the initial start-up, the memory and runtime configurations are populated from the config file. Thereafter the configuration is persisted in ProxySQL's embedded SQLite database. It is possible to force the initial configuration to re-occur by running proxysql with the --initial flag, which will reset the SQLite database file to its original state (i.e. the state defined in the config file) and rename the existing SQLite database file in case a rollback is required (check the defined data directory for the older file if required).
+# 第一次startup (或者使用--initial选项)
 
-# Reload startup (or --reload flag)
+第一次启动ProxySQL时，会从传统配置文件中加载配置项来初始化memory和runtime的配置。然后将内存中的配置持久化到SQLite数据库中。可使用`--initial`选项来强制初始化ProxySQL，这会将SQLite数据库重置为最原始状态(即和传统配置文件里的配置保持一致的状态)，并在必要时重命名已存在的SQLite数据库文件名。
 
-If proxysql is executed with the --reload flag, it attempts to merge the configuration in the config file with the content of the database file. Thereafter, it will perform its regular startup procedures.
+# Reload(或--reload flag)
 
-There is no guarantee that ProxySQL will successfully manage to merge the two configuration source if they conflict, and users should always validate that the merge was executed as expected.
+如果proxysql使用`--reload`选项，则将尝试对传统配置文件和数据库文件进行合并，然后进入普通的启动过程。
+
+ProxySQL无法保证在两个配置源存在冲突时能成功合并，因此用户应该去验证合并行为是否达到预期合并结果。
 
 
-# Modifying config at runtime
+# 在runtime下修改配置
 
-Modifying the config at runtime is done through the MySQL admin port of ProxySQL (6032 by default). After connecting to it, you'll see a MySQL-compatible interface for querying the various ProxySQL-related tables:
+要修改runtime的配置，需要使用ProxySQL的管理接口，端口号默认6032。连接后，可用通过查询来获取相关表：
 ```mysql
 mysql> show tables;
 +-------------------+
@@ -109,92 +111,92 @@ mysql> show tables;
 6 rows in set (0.01 sec)
 ```
 
-Each such table has a well defined role in the admin interface:
-- `mysql_servers` contains the list of backend servers for ProxySQL to connect to
-- `mysql_users` contains the list of users which ProxySQL will use to authenticate to the backend servers
-- `mysql_query_rules` contains the rules for caching, routing or rewriting the SQL queries that are sent to ProxySQL
-- `global_variables` contains the MySQL variables and admin variables which were defined during the server's initial configuration
-- `debug_levels` is only useful for debugging a manual build of ProxySQL
+管理接口中的每个表是根据它们的角色进行定义命名的：
+- `mysql_servers`：包含ProxySQL需要连接的后端服务器节点列表。
+- `mysql_users`：包含ProxySQL用来连接后端节点时使用用户凭证列表。
+- `mysql_query_rules`：包含ProxySQL将请求路由到后端节点、缓存、重写SQL时使用的规则。
+- `global_variables`：包含ProxySQL进行初始化时所定义的MySQL变量以及管理变量。
+- `debug_levels`：只在debug版本中才有效。
 
-These tables represent the in-memory database described in the diagram above and can be configured using standard SQL queries. In order to move the configuration from this layer upwards (i.e. in order to be used during runtime) or downwards (in order to be persisted to disk), please review the next section.
+这些表代表的是上面图中(本文最前面的多层次配置系统图)的内存数据库部分，它们可使用标准的SQL查询来配置。为了将此处配置上移(即应用到runtime)、或下移(即持久化到disk上)，请看下面的内容。
 
-For more details about these tables and their fields, see their dedicated description in the documentation.
+这些表中的详细信息，请参阅它们专门的文档说明。
 
-# Moving config between layers
+# 在不同层次间移动配置
 
-In order to persist configuration to disk or load configuration to runtime there is a set of different admin commands available which can be executed via the admin interface. Once you understand how each of the three layers are used, the semantics should be clear. Together with the explanation of each command, there is a numbered option written next to each. The number corresponds to the arrow listed in the diagram above.
+为了将配置持久化到磁盘或者应用到runtime，在管理接口下有一系列管理命令来实现它们。当你理解了这3个层次是如何产生作用的，它们的意义就会变得很明朗。在下面每个命令的解释中，还使用了一个数字序号，这个序号对应的是上面图中(本文最前面的多层次配置系统图)的序号。
 
-For reconfiguring MySQL users, execute either one of the following commands:
+要重新配置MySQL用户，可执行下面的其中一个命令：
 * [1] LOAD MYSQL USERS FROM MEMORY / LOAD MYSQL USERS TO RUNTIME
-  * loads MySQL users from the in-memory database to the runtime data structures or vice versa
+  * 将内存数据库中的配置加载到runtime数据结构，反之亦然。
 * [2] SAVE MYSQL USERS TO MEMORY / SAVE MYSQL USERS FROM RUNTIME
-  * persists the MySQL users from runtime to the in-memory database
+  * 将MySQL用户从runtime持久化到内存数据库。
 * [3] LOAD MYSQL USERS TO MEMORY / LOAD MYSQL USERS FROM DISK
-  * loads the persisted MySQL users from the on-disk database to the in-memory database
+  * 从磁盘数据库中加载MySQL用户到内存数据库中。
 * [4] SAVE MYSQL USERS FROM MEMORY / SAVE MYSQL USERS TO DISK
-  * persists the MySQL users from the in-memory database to the on-disk database
+  * 将内存数据库中的MySQL用户持久化到磁盘数据库中。
 * [5] LOAD MYSQL USERS FROM CONFIG
-  * loads from the configuration file the users into the in-memory database
+  * 从配置文件中加载MySQL用户到内存数据库中。
 
-For handling MySQL servers:
+要处理MySQL server：
 * [1] LOAD MYSQL SERVERS FROM MEMORY / LOAD MYSQL SERVERS TO RUNTIME
-  * loads MySQL servers from the in-memory database to runtime
+  * 从内存数据库中将MySQL server加载到runtime。
 * [2] SAVE MYSQL SERVERS TO MEMORY / SAVE MYSQL SERVERS FROM RUNTIME
-  * persists the MySQL servers from runtime to the in-memory database
+  * 将MySQL server从runtime持久化到内存数据库中。
 * [3] LOAD MYSQL SERVERS TO MEMORY / LOAD MYSQL SERVERS FROM DISK
-  * loads MySQL servers from the on-disk database to the in-memory database
+  * 从磁盘数据库中加载MySQL server到内存数据库。
 * [4] SAVE MYSQL SERVERS FROM MEMORY / SAVE MYSQL SERVERS TO DISK
-  * persists the MySQL servers from the in-memory database to the on-disk database
+  * 从内存数据库中将MySQL server持久化到磁盘数据库中。
 * [5] LOAD MYSQL SERVERS FROM CONFIG
-  * loads from the configuration file the servers into the in-memory database
+  * 从配置文件中加载MySQL server到内存数据库中。
 
-For handling MySQL query rules:
+要处理MySQL的查询规则(mysql query rules)：
 * [1] LOAD MYSQL QUERY RULES FROM MEMORY / LOAD MYSQL QUERY RULES TO RUNTIME
-  * loads the MySQL query rules from the in-memory database to the runtime data structures
+  * 将MySQL query rules从内存数据库加载到runtime数据结构。
 * [2] SAVE MYSQL QUERY RULES TO MEMORY / SAVE MYSQL QUERY RULES FROM RUNTIME
-  * persists the MySQL query rules from the runtime data structures to the in-memory database
+  * 将MySQL query rules从runtime数据结构中持久化到内存数据库。
 * [3] LOAD MYSQL QUERY RULES TO MEMORY / LOAD MYSQL QUERY RULES FROM DISK
-  * loads MySQL query rules from the on-disk database to the in-memory database
+  * 从磁盘数据库中加载MySQL query rules到内存数据库中。
 * [4] SAVE MYSQL QUERY RULES FROM MEMORY / SAVE MYSQL QUERY RULES TO DISK
-  * persists the MySQL query rules from the in-memory database to the on-disk database
+  * 将MySQL query rules从内存数据库中持久化到磁盘数据库中。
 * [5] LOAD MYSQL QUERY RULES FROM CONFIG
-  * loads from the configuration file query rules into the in-memory database
+  * 从配置文件中加载MySQL query rules到内存数据库中。
 
-For handling MySQL variables:
+要处理MySQL变量(MySQL variables)：
 * [1] LOAD MYSQL VARIABLES FROM MEMORY / LOAD MYSQL VARIABLES TO RUNTIME
-  * loads the MySQL variables from the in-memory database to the runtime data structures
+  * 将MySQL variables从内存数据库加载到runtime数据结构。
 * [2] SAVE MYSQL VARIABLES FROM MEMORY / SAVE MYSQL VARIABLES TO DISK
-  * persists the MySQL variables from the in-memory database to the on-disk database
+  * 将MySQL variables从内存数据库中持久化到磁盘数据库中。
 * [3] LOAD MYSQL VARIABLES TO MEMORY / LOAD MYSQL VARIABLES FROM DISK
-  * loads MySQL variables from the on-disk database to the in-memory database
+  * 从磁盘数据库中加载MySQL variables到内存数据库中。
 * [4] SAVE MYSQL VARIABLES TO MEMORY / SAVE MYSQL VARIABLES FROM RUNTIME
-  * persists the MySQL variables from the runtime data structures to the in-memory database
+  * 将MySQL variables从runtime数据结构中持久化到内存数据中。
 * [5] LOAD MYSQL VARIABLES FROM CONFIG
-  * loads the configuration file variables into the in-memory database
+  * 从配置文件中加载MySQL variables到内存数据库中。
 
-For handling admin variables:
+要处理管理变量(admin variables)：
 * [1] LOAD ADMIN VARIABLES FROM MEMORY / LOAD ADMIN VARIABLES TO RUNTIME
-  * loads admin variables from the in-memory database to runtime
+  * 将admin variables从内存数据库加载到runtime数据结构。
 * [2] SAVE ADMIN VARIABLES TO MEMORY / SAVE ADMIN VARIABLES FROM RUNTIME
-  * persists the admin variables from runtime to the in-memory database
+  * 将admin variables从runtime持久化到内存数据库中。
 * [3] LOAD ADMIN VARIABLES TO MEMORY / LOAD ADMIN VARIABLES FROM DISK
-  * loads admin variables from the on-disk database to the in-memory database
+  * 从磁盘数据库中加载admin variables到内存数据库中。
 * [4] SAVE ADMIN VARIABLES FROM MEMORY / SAVE ADMIN VARIABLES TO DISK
-  * persists the admin variables from the in-memory database to the on-disk database
+  * 将admin variables从内存数据库中持久化到磁盘数据库。
 * [5] LOAD ADMIN VARIABLES FROM CONFIG
-  * loads the configuration file admin variables into the in-memory database
+  * 从配置文件中加载admin variables到内存数据库中。
 
-Note: the above commands allow the following shortcuts:
-* **MEM** for **MEMORY**
-* **RUN** for **RUNTIME**
+注意：上面的命令支持如下简写格式：
+* **MEM** 是 **MEMORY** 的缩写
+* **RUN** 是 **RUNTIME** 的缩写
 
-For example, these two commands are equivalent:
+例如，下面两个命令是等价的：
 * SAVE ADMIN VARIABLES TO MEMORY
 * SAVE ADMIN VARIABLES TO MEM
 
-# Summary
+# 总结
 
-Having now understood how this system works, here are some sample commands from above that you may find yourself needing the most.  These are specifically related to how you make config changes active (RUNTIME) and how they are saved to disk permanently (DISK).  Remember that no changes will be activated until they are loaded to RUNTIME.
+在理解了上面的3层系统是如何工作之后，这里有几个最常用的命令：如何让修改的配置生效(runtime)，以及如何持久化到磁盘上(disk)。记住，只要不是加载到runtime，修改的配置就不会生效。
 
 ```
 LOAD MYSQL USERS TO RUNTIME;
@@ -212,7 +214,7 @@ SAVE ADMIN VARIABLES TO DISK;
 
 # Troubleshooting
 
-Note that final validation is only done when values are loaded to runtime. You can set a value that won't raise any kind of warning or error when saved to memory, or even saved to disk. Changes are however reverted to their previously saved state when a load to runtime is executed.  If this occurs you should check the defined error log. 
+注意，只有在加载到runtime时才会去做最后的有效性验证。在保存到内存数据库或持久化到磁盘上时，都不会发生任何警告或错误。当加载到runtime时，如果出现错误，将恢复为之前保存的状态。这时可去检查错误日志。
 
-For example, 
+例如：
 ```[WARNING] Impossible to set variable monitor_read_only_interval with value "0". Resetting to current "1500".```
