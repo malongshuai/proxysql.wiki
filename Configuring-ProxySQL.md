@@ -47,8 +47,8 @@ __MEMORY__ (有时也称为 *main*) 表示的是通过MySQL兼容接口公开的
 * mysql_users -- 连接到ProxySQL的用户及对应密码的列表。注意，ProxySQL也会按照该列表中的用户配置去连接后端服务器节点。
 * mysql_query_rules -- ProxySQL根据这些规则将请求路由到后端服务器。这些规则有时会重写查询语句或者将已执行的结果进行缓存。
 * global_variables -- ProxySQL使用的全局变量列表，以及允许谁可以在runtime环境下进行调整。  
-例如：
-```
+例如：  
+```mysql
 mysql> select * from global_variables limit 3;
 +----------------------------------+----------------+
 | variable_name                    | variable_value |
@@ -57,8 +57,7 @@ mysql> select * from global_variables limit 3;
 | mysql-connect_retries_delay      | 1              |
 | mysql-connect_timeout_server_max | 10000          |
 +----------------------------------+----------------+
-```
-
+```  
 * mysql_collations -- ProxySQL可用的MySQL排序规则列表。它们是直接从客户端库中提取出来的。
 * [debug版本专有] debug_levels -- ProxySQL发出的调试语句的类型列表及其详细级别。这允许我们在运行时轻松配置日志中有哪些语句，以便调试不同的问题。这只在调试版本中可用，因为它会影响性能。
 
