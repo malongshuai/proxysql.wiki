@@ -25,6 +25,7 @@
       - [Query Digest](https://github.com/malongshuai/proxysql/wiki/STATS-(statistics)#stats_mysql_query_digest-and-stats_mysql_query_digest_reset)
       - [Global](https://github.com/malongshuai/proxysql/wiki/STATS-(statistics)#stats_mysql_global)
   - [SSL configuration](SSL-Support)
+  - [HTTP Web Server](HTTP-Web-Server)
   - [ProxySQL Cluster](ProxySQL-Cluster)
   - [Clickhouse Support](ClickHouse-Support)
 - [ProxySQL Configuration (HOWTO)](ProxySQL-Configuration)
