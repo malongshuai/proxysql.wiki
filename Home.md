@@ -124,7 +124,7 @@ Admin> SHOW DATABASES;
 +-----+---------+-------------------------------+
 4 rows in set (0.00 sec)
 ```
-这些是你能控制的后端服务器节点，一些请求以及设置(如缓存、访问控制列表等)会路由到这些节点上。当在内存中修改了这些数据结构，必须为运行时环境加载新的配置，或者将设置持久化到磁盘(这样即使重启ProxySQL，这些配置也都还在)。关于管理接口配置ProxySQL更详细的内容，参见：[here](https://github.com/sysown/proxysql/wiki/ProxySQL-Configuration)。
+这些是你能控制的后端服务器节点，一些请求以及设置(如缓存、访问控制列表等)会路由到这些节点上。当在内存中修改了这些数据结构，必须为运行时环境加载新的配置，或者将设置持久化到磁盘(这样即使重启ProxySQL，这些配置也都还在)。关于管理接口配置ProxySQL更详细的内容，参见：[here](https://github.com/malongshuai/proxysql/wiki/ProxySQL-Configuration)。
 
 #### 通过配置文件配置ProxySQL
 
