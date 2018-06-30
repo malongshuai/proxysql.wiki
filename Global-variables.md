@@ -2510,7 +2510,7 @@ ProxySQL用于处理MySQL流量的后台线程数。注意，还有其它类型�
 
 如果发送给ProxySQL的SQL查询语句太长，将会标记和后端已建立的MySQL连接为"不可重用(non-reusable)"。这会强制让ProxySQL打开一个新的和后端服务器的连接，以便限制服务器的内存使用率在合理范围内。
 
-详细内容见MySQL官方手册：https://dev.mysql.com/doc/refman/5.6/en/memory-use.html。以下是和此处配额相关的说明："连接buffer(connection buffer)和结果集buffer(result buffer)的初始大小都等于net_buffer_length，但在有需求时会动态地扩容到max_allowed_packet大小。在查询语句结束后，结果集buffer的大小会收缩回net_buffer_length。"
+详细内容见MySQL官方手册：https://dev.mysql.com/doc/refman/5.6/en/memory-use.html 。以下是和此处配额相关的说明："连接buffer(connection buffer)和结果集buffer(result buffer)的初始大小都等于net_buffer_length，但在有需求时会动态地扩容到max_allowed_packet大小。在查询语句结束后，结果集buffer的大小会收缩回net_buffer_length。"
 
 <table>
     <tr>
