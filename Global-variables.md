@@ -1667,7 +1667,13 @@ Monitor模块等待后端MySQL返回`SHOW SLAVE STATUS`结果，该变量指定�
 
 ### `mysql-monitor_slave_lag_when_null`
 
-When replication check returns that `Seconds_Behind_Master=NULL` , the value of `mysql-monitor_slave_lag_when_null` (in seconds) is assumed to be the current replication lag. This allow to either shun or keep online a server where replication is broken/stopped.
+当replication检查返回`Seconds_Behind_Master=NULL`时，`mysql-monitor_slave_lag_when_null`的值(单位秒)就作为当前replication lag的延迟长度。这使得ProxySQL对于不正常的后端节点，即可以避开它也可以保持它在线。
+
+(译注：  
+在MySQL 5.7，second_behind_master=null表示两种可能：(1)SQL线程未运行;(2)或者SQL线程已将relay log重放完成，但IO线程未运行。  
+在MySQL 5.7之前，返回null表示SQL线程未运行，或IO线程未运行，或未连接到master。 
+总之，返回null时，表示该slave暂时处于不可用状态。ProxySQL根据`mysql-monitor_slave_lag_when_null`来决定最多允许多长时间不可用，超过了这段时间，就认为它真的不可用，需要避开它。  
+)
 
 <table>
     <tr>
