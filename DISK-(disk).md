@@ -18,4 +18,4 @@ Admin> SHOW TABLES FROM disk;
 7 rows in set (0.00 sec)
 ```
 
-这些表完全对应于[内存数据库中的表](./Tables-in-main-database-(config))，只不过在ProxySQL重启或崩溃时，内存中的这些表会丢失，而磁盘数据库中的这些表不会丢失。
+这些表完全对应于[内存数据库中的表](./Main-(runtime))，只不过在ProxySQL重启或崩溃时，内存中的这些表会丢失，而磁盘数据库中的这些表不会丢失。
