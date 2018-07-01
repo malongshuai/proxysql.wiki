@@ -14,13 +14,15 @@
 有几种关键场景，要求ProxySQL尽可能高效地运行：  
 * 快速建立和后端MySQL的连接：这也是为什么ProxySQL使用一个**线程池**来等待所有的`accept()`系统调用返回一个新的连接，正因为如此，快速建立新TCP连接的能力大大提升。
 * 快速连接到后端MySQL：这也是为什么ProxySQL使用一个**连接池**来存放一定数量的"之前已经和某后端建立连接，但当前是空闲连接"的连接。当需要向这些连接对应的后端发送新的数据包时，可以快速地取回连接，因为这些连接早已经被打开。  
-* multi-core scalability：ProxySQL拥有一个多线程的设计目标，所有的线程都做相同的事(在后端服务器和客户端连接之间来回编组消息)。经过我们的测试，要对ProxySQL进行扩展是非常方便的。
+* multi-core scalability：ProxySQL有一个多线程的设计，所有的线程都做相同的事(在后端服务器和客户端连接之间来回编组消息)。经过我们的测试，将ProxySQL线程的数量扩展为cpu核心的数量非常有效。
 
 
 # 多层级联的可能性(Cascade possibilities)
 
 ProxySQL可以按需级联多个层次。例如一个很通用的场景，一个ProxySQL实例尽可能地靠近应用程序服务器组，这个ProxySQL指向靠近后端MySQL集群的中间层ProxySQL集群。
 
-App -> P_SQL1 --> {P_SQL2, P_SQL3, P_SQL4 ..} --> {Bkend1, Bkend2, Bkend3, ..}
+```
+App -> P_SQL1 --> {P_SQL2, P_SQL3, P_SQL4, ..} --> {Bkend1, Bkend2, Bkend3, ..}
+```
 
 这种结构的好处是可以完全容错对MySQL的访问，因为app一般不会单点故障。这时app只需将连接对象设置为P_SQL1即可，无需指向ProxySQL的集群。当ProxySQL集群中的某个ProxySQL节点故障，P_SQL1会探测出来，并将流量路由到其它健康的ProxySQL节点。如果是后端MySQL节点故障，则ProxySQL集群可以探测出来并做出对应的操作，这个操作对于P_SQL1来说是透明的，对app更是透明的。
