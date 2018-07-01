@@ -1,7 +1,7 @@
 - [快速开始](Home)
 - [配置使用ProxySQL](Configuring-ProxySQL)
   - [全局变量](Global-variables)
-  - [MySQL Server configuration](MySQL-Server-Configuration)
+  - [在ProxySQL中配置后端MySQL](MySQL-Server-Configuration)
   - [Users configuration](Users-configuration)
   - [Password management](Password-management)
   - [Scheduler](Scheduler)
