@@ -1,8 +1,9 @@
-ProxySQL admin interface is an interface that uses the MySQL protocol, making it very easy to be configured by any client able to send commands through such interface. ProxySQL parses the queries sent through this interface for any command specific to ProxySQL, and if appropiate sends them to the embedded SQLite3 engine to run the queries.
 
-Please note that SQL syntax used by SQLite3 and MySQL differs, therefore not all commands that work on MySQL will work on SQLite3. For example, although the USE command is accepted by the admin interface, it doesn't change the default schema as this feature is not available in SQLite3.
+ProxySQL的admin管理接口是一个使用MySQL协议的接口，这使得客户端可以非常方便地通过发送一些命令去修改ProxySQL的配置。ProxySQL会解析通过该接口发送的某些对ProxySQL有效的特定命令，并将其合理转换后发送给内嵌的SQLite3数据库引擎去运行。
 
-When connecting to the ProxySQL admin interface, we can see that there are a few databases available. ProxySQL converts SHOW DATABASES command into the equivalent command for SQLite3.
+请注意，SQLite3和MySQL使用的SQL语法有所不同，因此能在MySQL上正常运行的命令不一定能在SQLite3上运行。例如，尽管admin管理接口接收`USE`命令，但不会切换默认的schema，因为SQLite3不支持`USE`功能。
+
+当连接到ProxySQL的admin管理接口时，我们可以看到已经有一些数据库存在。ProxySQL会将`SHOW DATABASES`命令转换为SQLite3上等价的命令。  
 
 ```bash
 mysql> show databases;
@@ -16,18 +17,17 @@ mysql> show databases;
 | 5   | myhgm   |                  |
 +-----+---------+------------------+
 5 rows in set (0.00 sec)
-
 ```
 
-The purpose of these schemas is as follows:
-* main: the in-memory configuration database. Using this database, it's easy to query and update the configuration of ProxySQL in an automated manner. Using the LOAD MYSQL USERS FROM MEMORY and similar commands, the configuration stored in here can be propagated to the in-memory data structures used by ProxySQL at runtime.
-* disk: the disk-based mirror of "main". Across restarts, "main" is not persisted and is loaded either from the "disk" database or from the config file, based on startup flags and the existence of not of an on-disk database.
-* stats: contains runtime metrics collected from the internal functioning of the proxy. Example metrics include the number of times each query rule was matched, the currently running queries, etc.
-* monitor: contains monitoring metrics related to the backend servers to which ProxySQL connects. Example metrics include the minimal and maximal time for connecting to a backend server or for pinging it.
-* myhgm: only enabled in debug builds
+这些schema的作用如下：  
+* main：内存数据库。通过该数据库，可以方便地以自动化方式去查询、更新ProxySQL的配置。使用`LOAD MYSQL USERS FROM MEMORY`以及那些类似的命令，可以将内存数据库中对应的配置加载到runtime数据结构中，从而使配置生效。  
+* disk：磁盘上的数据库，是内存数据库`main`的镜像库。重启ProxySQL时，`main`中的配置会丢失，所以会从磁盘数据库或配置文件中加载配置，至于是从磁盘数据库加载配置还是从配置文件中加载配置，取决于是否是第一次启动(或者"--initial"指定为初始化)以及磁盘数据库是否已存在。如果已存在，或者非第一次启动，则会从磁盘数据库中加载配置，否则从配置文件中读取配置对ProxySQL进行初始化。详细内容参见[Configuring ProxySQL](https://github.com/malongshuai/proxysql/wiki/Configuring-ProxySQL)。  
+* stats：ProxySQL内部功能收集的一些runtime指标。例如，每个查询规则被匹配了多少次，当前正在执行的查询，等等。  
+* monitor：包含ProxySQL所连接的后端相关监控指标。例如，连接到后端或ping后端所花的最长、最短时间。  
+* myhgm：只在debug版本才有的库。  
 
-Also, the access to the admin database is done using two types of users, with these default credentials:
-* user: admin/password: admin -- with read-write access to all the tables
-* user: stats/password: stats -- with read-only access to statistics tables. This is used for pulling metrics from ProxySQL, without exposing too much of the database
+此外，能访问admin管理接口的用户有两类，它们的默认凭据为：  
+* `user:password`=admin:admin -- 对库中的所有表都有读、写权限。  
+* `user:password`=stats:stats -- 只对统计数据表有只读权限。这些用户是用来从ProxySQL获取一些指标的，不会暴露太多的数据库给它们。  
 
-The above credentials are configurable through the variables `admin-admin_credentials` and `admin-stats_credentials`.
+上述两类凭据分别通过变量`admin-admin_credentials`和`admin-stats_credentials`进行配置。
