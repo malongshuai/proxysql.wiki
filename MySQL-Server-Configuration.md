@@ -3,7 +3,7 @@
 
 可以在`mysql_servers`表和`mysql_replication_hostgroups`表(可选)中配置后端的MySQL Servers。
 
-**注意**：在阅读下面内容之前，请确定你已经理解了ProxySQL中的[多层次配置系统](Multi-layer-configuration-system)。  
+**注意**：在阅读下面内容之前，请确定你已经理解了ProxySQL中的[多层次配置系统](./Configuring-ProxySQL)。  
 特别是：
 * 修改`mysql_servers`表和`mysql_replication_hostgroups`表后，在没有运行`LOAD MYSQL SERVERS TO RUNTIME`时是**不会生效**的。  
 * 修改`mysql_servers`表和`mysql_replication_hostgroups`表后，在没有运行`SAVE MYSQL SERVERS TO DISK`时，ProxySQL的重启或崩溃都会**丢失**这些修改。**
