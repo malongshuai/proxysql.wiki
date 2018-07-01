@@ -1,16 +1,16 @@
 # Scheduler
 
-Scheduler is a feature introduced in v1.2.0 .
+Scheduler是 v1.2.0 引入的特性。
 
-Scheduler is a cron-like implementation integrated inside ProxySQL with millisecond granularity. It is possible to be configured only through the Admin interface: configuration from config file is not supported yet and not in the roadmap.
+ProxySQL的Scheduler是一个类似于定时任务系统(cron-like)的实现，粒度可精细到毫秒级。只能在Admin管理接口对Scheduler进行配置：暂时不支持在配置文件中进行配置，在[多层次配置系统](https://github.com/malongshuai/proxysql/wiki/Configuring-ProxySQL)的路线图中也没有该特性的加载配置。
 
-## Motivation
+## 为什么加入Scheduler特性
 
-Scheduler allows ProxySQL to run custom scripts at regular interval for multiple purposes. The main motivation is the ability to reconfigure ProxySQL in case of external events that such custom scripts can detect.
+Scheduler允许ProxySQL以一定的时间间隔运行自定义的脚本，可用于多种目的。主要动机是在此类脚本探测到某些外部事件时对ProxySQL进行重新配置。
 
 ## Implementation
 
-The current implementation is supported by two tables:
+当前Scheduler通过两个表来实现调度功能：
 ```sql
 Admin> SHOW TABLES LIKE '%scheduler%';
 +-------------------+
@@ -22,11 +22,13 @@ Admin> SHOW TABLES LIKE '%scheduler%';
 2 rows in set (0.00 sec)
 ```
 
-To enter into details:
-* table `scheduler` is where the scheduler can be configured
-* table `runtime_scheduler` is the runtime representation (read only) of the scheduler
+详细一点的描述：  
+* `scheduler`表是配置scheduler的地方。  
+* `runtime_scheduler`表(只读)是runtime时scheduler的实际表示。  
 
-Table `scheduler` has the following structure:
+(译注：`scheduler`表用于配置，`runtime_scheduler`存放的是正在运行或等待运行的定时调度任务)
+
+`scheduler`表的结构如下：
 
 ```mysql
 Admin> SHOW CREATE TABLE scheduler\G
@@ -46,15 +48,15 @@ Create Table: CREATE TABLE scheduler (
 1 row in set (0.00 sec)
 ```
 
-In details:
-* `id` : unique identifier of the scheduler job
-* `active` : if set to 1, the job is active. Otherwise is not
-* `interval_ms` : how often (in millisecond) the job will be started. Minimum interval_ms is 100 milliseconds
-* `filename` : full path of the executable to be executed
-* `arg1` to `arg5` : arguments (maximum 5) that can be passed to the job
-* `comment` : an free form text field to annotate the purpose of the job
+每个字段的详细解释如下：  
+* `id`：scheduler任务的唯一标识id。    
+* `active`：如果设置为1，则表示该调度任务是激活的，否则该调度任务是未激活的，不会加载到runtime去运行。  
+* `interval_ms`：调度任务的调度时间间隔(单位毫秒)，允许的最小时间间隔为100毫秒。  
+* `filename`：待执行脚本的绝对路径。  
+* `arg1` 到 `arg5`：传递给任务脚本的参数，最多允许传递5个参数。  
+* `comment`：用于说明这个调度任务是干嘛的，可随意写。
 
-For reference only, table `runtime_scheduler` has the same identical structure:
+`runtime_scheduler`的表结构和`scheduler`表的结构相同：
 ```sql
 Admin> SHOW CREATE TABLE runtime_scheduler\G
 *************************** 1. row ***************************
@@ -73,11 +75,12 @@ Create Table: CREATE TABLE runtime_scheduler (
 1 row in set (0.00 sec)
 ```
 
-As for the rest of configuration tables in ProxySQL, after editing the data in this table, configuration needs to be loaded at runtime to be effective, and saved to disk to be persistent.
-For this reason ProxySQL has new commands to support Scheduler:
-* `LOAD SCHEDULER TO RUNTIME` and `LOAD SCHEDULER FROM MEMORY` : load the configuration from `main`.`scheduler` to runtime, and becomes effective;
-* `LOAD SCHEDULER TO MEMORY` and `LOAD SCHEDULER FROM DISK` : load the configuration from `disk`.`scheduler` to `main`.`scheduler`;
-* `SAVE SCHEDULER FROM RUNTIME` and `SAVE SCHEDULER TO MEMORY` : save the configuration from runtime to `main`.`scheduler`;
-* `SAVE SCHEDULER FROM MEMORY` and `SAVE SCHEDULER TO DISK` : save the configuration from `main`.`scheduler` to `disk`.`scheduler`, and becomes persistent across restart.
+ProxySQL中的其它配置表，在修改了配置后都需要将它们加载到runtime使其生效，保存到disk使配置持久化。
 
-The scheduler is implemented calling `fork()` and then `execve()`. If `execve()` fails the error is reported into error log.
+基于此，ProxySQL为了支持scheduler也能实现这些功能，特地添加了几个新的命令：  
+* `LOAD SCHEDULER TO RUNTIME`和`LOAD SCHEDULER FROM MEMORY`：加载内存数据库中的`main.scheduler`表到runtime的数据结构中，也就是说让配置立即生效；  
+* `LOAD SCHEDULER TO MEMORY`和`LOAD SCHEDULER FROM DISK`：将磁盘数据库中的`disk.scheduler`表加载到内存数据库中的`main.scheduler`表；  
+* `SAVE SCHEDULER FROM RUNTIME`和`SAVE SCHEDULER TO MEMORY`：将runtime数据结构中的scheduler持久化到内存数据库中的`main.scheduler`表中；  
+* `SAVE SCHEDULER FROM MEMORY`和`SAVE SCHEDULER TO DISK`：将内存数据库中的`main.scheduler`表持久化到磁盘数据库中的`disk.scheduler`表中。
+
+scheduler是通过调用`fock()`然后`execve()`实现的。如果`execve()`失败，将会向错误日志中报告该错误。
