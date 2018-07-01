@@ -4,7 +4,7 @@
   - [在ProxySQL中配置后端MySQL](MySQL-Server-Configuration)
   - [用户配置](Users-configuration)
   - [密码管理](Password-management)
-  - [Scheduler](Scheduler)
+  - [定时调度功能](Scheduler)
   - [Query Logging](Query-Logging)
   - [The Admin Schemas](The-Admin-Schemas)
     - [MAIN (runtime)](Main-(runtime))
