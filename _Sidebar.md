@@ -1,4 +1,4 @@
-- 须知：本译文适用于ProxySQL 1.4.4
+- **须知：本译文适用于ProxySQL 1.4.4**
 - [快速开始](Home)
 - [配置使用ProxySQL](Configuring-ProxySQL)
   - [全局变量](Global-variables)
