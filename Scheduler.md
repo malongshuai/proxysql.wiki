@@ -2,7 +2,7 @@
 
 Scheduler是 v1.2.0 引入的特性。
 
-ProxySQL的Scheduler是一个类似于定时任务系统(cron-like)的实现，粒度可精细到毫秒级。只能在Admin管理接口对Scheduler进行配置：暂时不支持在配置文件中进行配置，在[多层次配置系统](https://github.com/malongshuai/proxysql/wiki/Configuring-ProxySQL)的路线图中也没有该特性的加载配置。
+ProxySQL的Scheduler是一个类似于定时任务系统(cron-like)的实现，粒度可精细到毫秒级。只能在Admin管理接口对Scheduler进行配置：暂时不支持在配置文件中进行配置。
 
 ## 为什么加入Scheduler特性
 
