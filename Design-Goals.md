@@ -1,54 +1,26 @@
-ProxySQL has been built with a few key design choices in mind.
+在设计ProxySQL时，考虑了一些很关键的设计目标。
 
-# Maximum uptime
+# 最长在线运行时间
 
-Since ProxySQL is a proxy, it's expected to be up there as close to 100% of
-the time as possible. This means that we should be handling differently the
-usual suspects when it comes to downtime:
-* __configuration changes__. This is usually done by changing the configuration
-file and restarting the daemon. In ProxySQL, by design, the user is able to
-modify most configuration variables through the admin interface, without
-having to restart the server. Example things that can be modified at runtime:
-  * interfaces on which ProxySQL is listening
-  * backend servers to which ProxySQL is connecting
-  * timeouts for the different operations performed by ProxySQL
-* __crashes__. ProxySQL has an extensive suite of integration tests that are
-ran using Docker, to ensure that it does not crash. Also, each major release
-is performance-tested using sysbench, and memory-leak tested using valgrind.
-In addition to this, an angel process has been implemented that monitors and
-restarts ProxySQL when needed, in order to keep downtimes to a minimum, if they
-end up occuring.
+由于ProxySQL是一个代理，需要尽可能地保证它的在线运行时间接近100%。这意味着我们需要处理下线时可能出现的各个方面：
+* __配置发生更改时__  ：ProxySQL的设计目标是，通过admin管理接口可以尽可能多地修改变量配置而无需重启ProxySQL。例如，以下几种配置都可以在runtime时进行修改：
+  * 可修改ProxySQL监听的接口；  
+  * 可更改ProxySQL正在连接的后端MySQL节点；  
+  * 可修改ProxySQL执行的各种操作的超时时间。  
+* __崩溃时__ ：ProxySQL有一整套使用Docker运行的集合测试扩展套件，以确保它不会崩溃。而且，每个主版本都使用了sysbench进行性能的压力测试，还使用了valgrind进行了内存泄露测试。此外，在需要监控或者重启ProxySQL时会使用一个"天使"线程(译注：大概意思可能是独立于所有线程之外，起救场作用的线程)，以求下线时间尽可能地短。
 
-# Maximum scalability
+# 最大化的伸缩性
 
-There are several key scenarios that we wanted to run as fast as possible when
-interacting with ProxySQL:
-* time to complete a new MySQL connection to it: this is why ProxySQL has a
-pool of threads all waiting via the system call `accept()` to receive a new
-connection. Because of this, the probability of the new TCP connection of being
-established faster is increased
-* time to connect to a MySQL backend: this is why ProxySQL has a backend
-connection pool in which it keeps some idle connections alive to the backend
-servers, according to the configuration. When it needs to send a packet to
-those servers, most of the time the connection is already open
-* multi-core scalability: ProxySQL has a multi-threaded design where all threads
-do the same thing (marshal messages back and forth between the backend servers
-and the MySQL client connections), and our tests show that it scales very well
-with the number of cores. 
+有几种关键场景，要求ProxySQL尽可能高效地运行：  
+* 快速建立和后端MySQL的连接：这也是为什么ProxySQL使用一个**线程池**来等待所有的`accept()`系统调用返回一个新的连接，正因为如此，快速建立新TCP连接的能力大大提升。
+* 快速连接到后端MySQL：这也是为什么ProxySQL使用一个**连接池**来存放一定数量的"之前已经和某后端建立连接，但当前是空闲连接"的连接。当需要向这些连接对应的后端发送新的数据包时，可以快速地取回连接，因为这些连接早已经被打开。  
+* multi-core scalability：ProxySQL拥有一个多线程的设计目标，所有的线程都做相同的事(在后端服务器和客户端连接之间来回编组消息)。经过我们的测试，要对ProxySQL进行扩展是非常方便的。
 
-# Cascade possibilities
 
-ProxySQL can be cascaded to as many layers as required. For example, one common
-scenario is to have a ProxySQL instance as close to the servers running the
-application as possible, pointing to another middle layer cluster of ProxySQL
-servers that routes all traffic to a farm of backend MySQL servers.
+# 多层级联的可能性(Cascade possibilities)
 
-A -> P1 -----> {P2, P3, P4 ..} ------> {B1, B2, B3, ..}
+ProxySQL可以按需级联多个层次。例如一个很通用的场景，一个ProxySQL实例尽可能地靠近应用程序服务器组，这个ProxySQL指向靠近后端MySQL集群的中间层ProxySQL集群。
 
-The advantage in this case is that it is completely fault tolerant with respect
-to the MySQL access, given that the app is not a single point of failure. There
-is no modification needed at the application level for the application to
-connect to a cluster of proxies instead of a single one. If any proxy from the
-middle layer fails, the P1 proxy will detect that and will route traffic through
-the other ones. If any of the backends B1, B2, B3, ... fails, then the middle
-layer proxies will take care of the job in a way that is transparent to P1.
+App -> P_SQL1 --> {P_SQL2, P_SQL3, P_SQL4 ..} --> {Bkend1, Bkend2, Bkend3, ..}
+
+这种结构的好处是可以完全容错对MySQL的访问，因为app一般不会单点故障。这时app只需将连接对象设置为P_SQL1即可，无需指向ProxySQL的集群。当ProxySQL集群中的某个ProxySQL节点故障，P_SQL1会探测出来，并将流量路由到其它健康的ProxySQL节点。如果是后端MySQL节点故障，则ProxySQL集群可以探测出来并做出对应的操作，这个操作对于P_SQL1来说是透明的，对app更是透明的。
