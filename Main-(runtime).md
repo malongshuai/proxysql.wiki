@@ -1,4 +1,5 @@
-## Listing all tables
+## main中所有的表
+
 ```mysql
 Admin> SHOW TABLES FROM main;
 +--------------------------------------------+
@@ -26,20 +27,20 @@ Admin> SHOW TABLES FROM main;
 18 rows in set (0.00 sec)
 ```
 
-# Key Configuration Tables
+# 关键的配置表
 
-- [MySQL Servers](https://github.com/sysown/proxysql/wiki/Main-(runtime)#mysql_servers)
-- [MySQL Replication Hostgroups](https://github.com/sysown/proxysql/wiki/Main-(runtime)#mysql_replication_hostsgroups)
-- [MySQL Query Rules](https://github.com/sysown/proxysql/wiki/Main-(runtime)#mysql_query_rules)
-- [MySQL Query Rules Fast Routing](https://github.com/sysown/proxysql/wiki/Main-(runtime)#mysql_query_rules_fast_routing)
-- [Global Variables](https://github.com/sysown/proxysql/wiki/Main-(runtime)#global_variables)
-- [Scheduler](https://github.com/sysown/proxysql/wiki/Main-(runtime)#scheduler)
-- [MySQL Collations](https://github.com/sysown/proxysql/wiki/Main-(runtime)#mysql_collations)
-- [Runtime Tables](https://github.com/sysown/proxysql/wiki/Main-(runtime)#runtime-tables)
+- [MySQL Servers](#mysql_servers)  
+- [MySQL Replication Hostgroups](#mysql_replication_hostsgroups)  
+- [MySQL Query Rules](#mysql_query_rules)  
+- [MySQL Query Rules Fast Routing](#mysql_query_rules_fast_routing)  
+- [Global Variables](#global_variables)  
+- [Scheduler](#scheduler)  
+- [MySQL Collations](#mysql_collations)  
+- [Runtime Tables](#runtime-tables)  
 
-### mysql_servers
+### 表：mysql_servers
 
-Table `mysql_servers` defines all the MySQL servers:
+`mysql_servers`表用于定义后端MySQL Servers：
 
 ```mysql
 Admin> SHOW CREATE TABLE mysql_servers\G
@@ -61,26 +62,29 @@ Create Table: CREATE TABLE mysql_servers (
 1 row in set (0.00 sec)
 ```
 
-The fields have the following semantics:
-* `hostgroup_id`: the hostgroup in which this mysqld instance is included. Notice that the same instance can be part as more than one hostgroup
-* `hostname`, `port`: the TCP endpoint at which the mysqld instance can be contacted
-* `status`:
-  * *ONLINE* - backend server is fully operational
-  * *SHUNNED* - backend sever is temporarily taken out of use because of either too many connection errors in a time that was too short, or replication lag exceeded the allowed threshold
-  * *OFFLINE_SOFT* - when a server is put into OFFLINE_SOFT mode, new incoming connections aren't accepted anymore, while the existing connections are kept until they became inactive. In other words, connections are kept in use until the current transaction is completed. This allows to gracefully detach a backend
-  * *OFFLINE_HARD* - when a server is put into OFFLINE_HARD mode, the existing connections are dropped, while new incoming connections aren't accepted either. This is equivalent to deleting the server from a hostgroup, or temporarily taking it out of the hostgroup for maintenance work
-* `weight` - the bigger the weight of a server relative to other weights, the higher the probability of the server to be chosen from a hostgroup
-* `compression` - if the value is greater than 0, new connections to that server will use compression
-* `max_connections` - the maximum number of connections ProxySQL will open to this backend server. Even though this server will have the highest weight, no new connections will be opened to it once this limit is hit. Please ensure that the backend is configured with a correct value of max_connections to avoid that ProxySQL will try to go beyond that limit
-* `max_replication_lag` - if greater and 0, ProxySQL will reguarly monitor replication lag and if it goes beyond such threshold it will temporary shun the host until replication catch ups
-* `use_ssl` - if set to 1, connections to the backend will use SSL
-* `max_latency_ms` - ping time is regularly monitored. If a host has a ping time greater than `max_latency_ms` it is excluded from the connection pool (although the server stays *ONLINE*)
-* `comment` - text field that can be used for any purposed defined by the user. Could be a description of what the host stores, a reminder of when the host was added or disabled, or a JSON processed by some checker script.
+各字段意义如下：  
+* `hostgroup_id`：该后端MySQL实例所在的主机组。注意，同一MySQL节点可属于多个主机组。  
+* `hostname`, `port`：后端MySQL监听的地址和端口。(译注：就是默认3306端口的意义)  
+* `status`：  
+  * *ONLINE* - 该后端MySQL节点完全正常。  
+  * *SHUNNED* - 该后端MySQL节点将暂时被ProxySQL自动避开(忽略)，原因可能是一个较短时间内发生了大量连接错误，也可能是该slave与master的数据延迟太大(replication lag)。  
+  * *OFFLINE_SOFT* - 当某后端MySQL被设置为 OFFLINE_SOFT 时，ProxySQL将不会向它发送新的请求，但该节点正在执行的事务会继续执行，直到所有事务执行完毕后会进入非激活状态。也就是说，和该后端的连接会保持到事务执行完毕。这可以实现后端节点的graceful停止、重启。  
+  * *OFFLINE_HARD* - 当某后端MySQL被设置为 OFFLINE_HARD 时，ProxySQL将不会向它发送新的请求，该节点正在执行的事务也会立即中断。也就是直接将该后端杀掉。等价于删除该节点，或临时将其移除出组(例如出于维护的目的)。  
+* `weight` - 节点在组中的权重值越高，ProxySQL会发送越多请求给它们。  
+* `compression` - 如果该字段的值设置为大于0，ProxySQL和该后端新建的连接中，ProxySQL将会先压缩数据再传输。  
+* `max_connections` - 和该后端允许建立的最大连接数。当达到最大数量时，即使该后端的权重很大，也不会和它新建连接。请确保该后端的`max_connections`值是合理的，以避免MySQL超负荷时ProxySQL继续向其发送请求。  
+* `max_replication_lag` - 如果值大于0，ProxySQL的Monitor模块将会定期检查该**slave**的复制是否延后于master，如果延迟的值大于该字段的值，ProxySQL将会暂时避开该节点，直到该slave赶上master。  
+* `use_ssl` - 如果设置为1，则和该后端MySQL建立SSL连接。  
+* `max_latency_ms` - Monitory模块定期向该后端发起ping检查，如果该节点的ping时间大于该字段的值，则将其排除在连接池之外(尽管该节点仍处于*ONLINE*状态)。  
+* `comment` - 该表的说明信息，可随便定义。  
 
 ### mysql_replication_hostgroups
 
-Table `mysql_replication_hostgroups` defines replication hostgroups for use with traditional master / slave ASYNC or SEMI-SYNC replication. In case Group Replication / InnoDB Cluster or Galera / Percona XtraDB Cluster is used for replication the `mysql_group_replication_hostgroups` or `mysql_galera_hostgroups` should be used instead.
+`mysql_replication_hostgroups`定义传统的异步、半同步主从复制主机组。
 
+如果是MySQL组复制(group replication)或者InnoDB Cluster，则使用`mysql_group_replication_hostgroups`表。  
+
+如果是Galera或者PXC(Percona XtraDB Cluster)，则使用`mysql_galera_hostgroups`表。
 
 ```mysql
 Admin> SHOW CREATE TABLE mysql_replication_hostgroups\G
@@ -93,19 +97,19 @@ Create Table: CREATE TABLE mysql_replication_hostgroups (
     UNIQUE (reader_hostgroup))
 1 row in set (0.00 sec)
 ```
-Each row in mysql_replication_hostgroups represent a pair of writer_hostgroup and reader_hostgroup .
-ProxySQL will monitor the value of `read_only` for all the servers in specified hostgroups, and based on the value of `read_only` will assign the server to the writer or reader hostgroups.
-The field comment can be used to store any arbitrary data.
 
-The fields have the following semantics:
-* `writer_hostgroup` - the hostgroup that all traffic will be sent to by default, nodes that have `read_only=0` in MySQL will be assigned to this hostgroup.
-* `reader_hostgroup` - the hostgroup that read traffic should be sent to, query rules or a separate read only user should be defined to route traffic to this hostgroup, nodes that have `read_only=1` will be assigned to this hostgroup.
-* `comment` - text field that can be used for any purposed defined by the user. Could be a description of what the cluster stores, a reminder of when the hostgroup was added or disabled, or a JSON processed by some checker script.
+该表中的每一行代表一组负责读的组和一组负责写的组。
+
+ProxySQL会监控特定组中所有主机的`read_only`值，并基于`read_only`的值来分配该组中的读、写请求。  
+
+各字段的意义如下：  
+* `writer_hostgroup` - 默认的写组。后端`read_only=0`的节点会分配到这个组中。  
+* `reader_hostgroup` - 负责读的组。查询规则或者只具有只读权限的用户的读请求都会路由到该主机组中的节点。后端`read_only=1`的节点会分配到这个组中。  
+* `comment` - 该字段用于说明、注释，可随便定义。  
 
 ### mysql_group_replication_hostgroups
 
-Table `mysql_group_replication_hostgroups` defines hostgroups for use with Oracle Group Replication / InnoDB Cluster
-
+表`mysql_group_replication_hostgroups`定义后端使用组复制或者InnoDB Cluster的主机组。
 
 ```
 Admin> show create table mysql_group_replication_hostgroups\G
@@ -127,21 +131,20 @@ Create Table: CREATE TABLE mysql_group_replication_hostgroups (
 1 row in set (0.00 sec)
 ```
 
-The fields have the following semantics:
-* `writer_hostgroup` - the hostgroup that all traffic will be sent to by default, nodes that have `read_only=0` in MySQL will be assigned to this hostgroup.
-* `backup_writer_hostgroup` - if the cluster has multiple nodes with `read_only=0` and `max_writers`, ProxySQL will put the additional nodes (in excess of `max_writes`) in the `backup_writer_hostgroup`.
-* `reader_hostgroup` - the hostgroup that read traffic should be sent to, query rules or a separate read only user should be defined to route traffic to this hostgroup, nodes that have `read_only=1` will be assigned to this hostgroup.
-* `offline_hostgroup` - when ProxySQL's monitoring determines a node is `OFFLINE` it will be put into the `offline_hostgroup`.
-* `active` - when enabled, ProxySQL monitors the hostgroups and moves nodes between the appropriate hostgroups.
-* `max_writers' - this value determines the maximum number of nodes that should be allowed in the `writer_hostgroup`, nodes in excess of this value will be put into the `backup_writer_hostgroup`
-* `writer_is_also_reader` - determines if a node should be added to the `reader_hostgroup` as well as the `writer_hostgroup` after it is promoted.
-* `max_transactions_behind` - determines the maximum number of transactions behind the writers that ProxySQL should allow before shunning the node to prevent stale reads (this is determined by querying the `transactions_behind` field of the `sys.gr_member_routing_candidate_status` table in MySQL).
-* `comment` - text field that can be used for any purposed defined by the user. Could be a description of what the cluster stores, a reminder of when the hostgroup was added or disabled, or a JSON processed by some checker script.
+各字段的意义如下：  
+* `writer_hostgroup` - 默认的写组。后端`read_only=0`的节点会分配到这个组中。  
+* `backup_writer_hostgroup` - 如果后端MySQL集群有多个节点可写并设置了`max_writes`字段的值，ProxySQL将会把其余的所有节点(超出`max_writes`)都放进备写组`backup_writer_hostgroup`中作为备份节点。  
+* `reader_hostgroup` - 负责读的组。查询规则或者只具有只读权限的用户的读请求都会路由到该主机组中的节点。后端`read_only=1`的节点会分配到这个组中。  
+* `offline_hostgroup` - 当ProxySQL监控并决定了某节点为`OFFLINE`后，会将其放进组`offline_hostgroup`中。  
+* `active` - 当启用后，ProxySQL会监控该组机组，并再不同组之间合理地移动节点。  
+* `max_writers` - 该字段的值决定写组`writer_hostgroup`中最大允许的节点数量，超出该数量的但允许写的节点都会放进备份组`backup_writer_hostgroup`中。  
+* `writer_is_also_reader` - 决定一个节点升级为写节点(放进`writer_hostgroup`)后是否仍然保留在`reader_hostgroup`组中提供读服务。  
+* `max_transactions_behind` - 当某节点延后于写节点时，为了防止读取到过期数据，ProxySQL可能会自动避开该节点。该字段决定最多延后写节点多少个事务(具体延后的事务数量可以从MySQL的`sys.gr_member_routing_candidate_status`表中的`transaction_behind`字段获取)，延后的事务数量超出该值时，ProxySQL就会自动避开这个节点。  
+* `comment` - 该字段用于说明、注释，可随便定义。  
 
-### mysql_galera_hostgroups
+### 表：mysql_galera_hostgroups
 
-Table `mysql_galera_hostgroups` defines hostgroups for use with Galera Cluster / Percona XtraDB Cluster.
-
+表`mysql_galera_hostgroups`定义后端使用Galera或者PXC(Percona XtraDB Cluster)的主机组。
 
 ```
 Admin> show create table mysql_galera_hostgroups\G
@@ -163,20 +166,20 @@ Create Table: CREATE TABLE mysql_galera_hostgroups (
 1 row in set (0.00 sec)
 ```
 
-The fields have the following semantics:
-* `writer_hostgroup` - the hostgroup that all traffic will be sent to by default, nodes that have `read_only=0` in MySQL will be assigned to this hostgroup.
-* `backup_writer_hostgroup` - if the cluster has multiple nodes with `read_only=0` and `max_writers`, ProxySQL will put the additional nodes (in excess of `max_writes`) in the `backup_writer_hostgroup`.
-* `reader_hostgroup` - the hostgroup that read traffic should be sent to, query rules or a separate read only user should be defined to route traffic to this hostgroup, nodes that have `read_only=1` will be assigned to this hostgroup.
-* `offline_hostgroup` - when ProxySQL's monitoring determines a host is `OFFLINE` it will be put into the `offline_hostgroup`
-* `active` - when enabled, ProxySQL monitors the hostgroups and moves servers between the appropriate hostgroups.
-* `max_writers' - this value determines the maximum number of nodes that should be allowed in the `writer_hostgroup`, nodes in excess of this value will be put into the `backup_writer_hostgroup`
-* `writer_is_also_reader` - determines if a node should be added to the `reader_hostgroup` as well as the `writer_hostgroup` after it is promoted.
-* `max_transactions_behind` - determines the maximum number of writesets behind the cluster that ProxySQL should allow before shunning the node to prevent stale reads (this is determined by querying the `wsrep_local_recv_queue` Galera variable).
-* `comment` - text field that can be used for any purposed defined by the user. Could be a description of what the cluster stores, a reminder of when the hostgroup was added or disabled, or a JSON processed by some checker script.
+各字段的意义如下：  
+* `writer_hostgroup` - 默认的写组。后端`read_only=0`的节点会分配到这个组中。  
+* `backup_writer_hostgroup` - 如果后端MySQL集群有多个节点可写并设置了`max_writes`字段的值，ProxySQL将会把其余的所有节点(超出`max_writes`)都放进备写组`backup_writer_hostgroup`中作为备份节点。  
+* `reader_hostgroup` - 负责读的组。查询规则或者只具有只读权限的用户的读请求都会路由到该主机组中的节点。后端`read_only=1`的节点会分配到这个组中。  
+* `offline_hostgroup` - 当ProxySQL监控并决定了某节点为`OFFLINE`后，会将其放进组`offline_hostgroup`中。  
+* `active` - 当启用后，ProxySQL会监控该组机组，并再不同组之间合理地移动节点。  
+* `max_writers` - 该字段的值决定写组`writer_hostgroup`中最大允许的节点数量，超出该数量的但允许写的节点都会放进备份组`backup_writer_hostgroup`中。  
+* `writer_is_also_reader` - 决定一个节点升级为写节点(放进`writer_hostgroup`)后是否仍然保留在`reader_hostgroup`组中提供读服务。  
+* `max_transactions_behind` - 当某节点延后于写节点时，为了防止读取到过期数据，ProxySQL可能会自动避开该节点。该字段决定最多延后写节点多少个事务(具体延后的事务数量可以通过查询变量`wsrep_local_recv_queue`获取)，延后的事务数量超出该值时，ProxySQL就会自动避开这个节点。  
+* `comment` - 该字段用于说明、注释，可随便定义。  
 
-### mysql_users
+### 表：mysql_users
 
-Table `mysql_users` defines MySQL users, used to connect to backends.
+`mysql_users`表定义MySQL用户，用于连接到后端。
 
 ```mysql
 Admin> SHOW CREATE TABLE mysql_users\G
@@ -200,32 +203,33 @@ Create Table: CREATE TABLE mysql_users (
 1 row in set (0.00 sec)
 ```
 
-The fields have the following semantics:
-* `username`, `password` - credentials for connecting to the mysqld or ProxySQL instance. See also [Password management](Password-management)
-* `active` - the users with active = 0 will be tracked in the database, but will be never loaded in the in-memory data structures
-* `default_hostgroup` - if there is no matching rule for the queries send by this users, the traffic is generates is sent to the specified hostgroup
-* `default_schema` - the schema to which the connection should change by default
-* `schema_locked` - not supported yet (TODO: check)
-* `transaction_persistent` - if this is set for the user with which the MySQL client is connecting to ProxySQL (thus a "frontend" user - see below), transactions started within a hostgroup will remain within that hostgroup regardless of any other rules
-* `fast_forward` - if set it bypass the query processing layer (rewriting, caching) and pass through the query directly as is to the backend server.
-* `frontend` - if set to 1, this (username, password) pair is used for authenticating to the ProxySQL instance
-* `backend` - if set to 1, this (username, password) pair is used for authenticating to the mysqld servers against any hostgroup
+个字段的意义：  
+* `username`, `password` - 前端连接到ProxySQL以及ProxySQL连接到后端时使用的用户凭据，见[密码管理](Password-management)  
+* `active` - `active = 0`的用户会保留在库中，但不会加载到runtime数据结构中。  
+* `default_hostgroup` - 如果该用户发送的查询语句无法匹配任何规则，则该查询会路由到该字段指定的默认组中。  
+* `default_schema` - 建立连接时默认将切换到该schema。
+* `schema_locked` - 目前还不支持该功能。
+* `transaction_persistent` - 如果正在和ProxySQL建立连接的客户端使用的用户设置了该字段，那么当该用户开启一个事务后，该客户端后续的请求都将路由到同一主机组中(无视查询规则)，使得事务在这个组中是持久的，避免同一事务分散到其它组，直到事务结束才可能会路由到其它主机组。  
+* `fast_forward` - 如果设置了该字段，ProxySQL将绕过查询处理层(重写语句、缓存)，直接将原请求语句转发给后端节点。  
+* `frontend` - 如果设置为1，前端将可以使用该行所代表的用户(username,password)连接到ProxySQL。  
+* `backend` - 如果设置为1，ProxySQL将可以使用该行所代表的用户(username,password)连接到后端节点。
 
-Note, currently all users need both "frontend" and "backend" set to 1 . Future versions of ProxySQL will separate the crendentials between frontend and backend. In this way frontend will never know the credential to connect directly to the backend, forcing all the connection through ProxySQL and increasing the security of the system.
+注意，当前所有的用户均要求设置`frontend`和`backend`为1(译注：即所有用户都可以进行`frontend--> ProxySQL`以及`ProxySQL --> backend`的连接认证)。将来版本中，ProxySQL将分离这两部分连接的用户凭据。这样前端将永远不知道后端的用户凭据，它们只能通过中间的ProxySQL发送请求，无法直接和后端节点建立连接，从而提高安全性。
 
-Fast forward notes:
-* it doesn't require a different port : full features proxy logic and "fast forward" logic is implemented in the same code/module
-* fast forward is implemented on a per-user basis : depending from the user that connects to ProxySQL , fast forward is enabled or disabled
-* fast forward algorithm is enabled after authentication : the client still authenticates to ProxySQL, and ProxySQL will create a connection when the client will start sending traffic. This means that connections' errors are still handled during connect phase.
-* fast forward does NOT support SSL
-* if using compression, it must be enabled in both ends
+关于快速转发`fast_forward`：  
+* 不要求用一个不同的端口：正常的ProxySQL逻辑和"fast forward"的逻辑使用的是完全相同的代码/模块。
+* fast forward是基于每用户的：根据连接到ProxySQL用户的设置，决定该用户是否启用、禁用fast forward功能。  
+* fast forward算法的启用是在用户认证之后：ProxySQL仍然需要先对客户端使用的用户进行认证，尽管客户端的请求会直接原样转发给后端，但ProxySQL仍然会和前端先建立好连接。这意味着，如果前端和ProxySQL的连接发生错误，也会被处理。  
+* fast forward不支持SSL连接。  
+* 如果使用压缩功能，必须在两端都启用压缩。
 
-Note: users in `mysql_users` shouldn't be used also for `admin-admin_credentials` and `admin-stats_credentials`
+注意：`mysql_users`表中的用户不允许和`admin-admin_credentials`以及`admin-stats_credentials`中的用户重复。(译注：换句话说，它们是两套认证系统，且用户名不可重复)
 
 
 ### mysql_query_rules
 
-Table `mysql_query_rules` defines routing policies and attributes.
+`mysql_query_rules`表用于定义路由规则和属性：
+
 ```mysql
 Admin> SHOW CREATE TABLE mysql_query_rules\G
 *************************** 1. row ***************************
@@ -263,38 +267,38 @@ Create Table: CREATE TABLE mysql_query_rules (
 1 row in set (0.00 sec)
 ```
 
-The fields have the following semantics:
-* `rule_id` - the unique id of the rule. Rules are processed in rule_id order
-* `active` - only rules with active=1 will be considered by the query processing module and only active rules are loaded into runtime. 
-* `username` - filtering criteria matching username. If is non-NULL, a query will match only if the connection is made with the correct username
-* `schemaname` - filtering criteria matching schemaname. If is non-NULL, a query will match only if the connection uses `schemaname` as default schema (in mariadb/mysql schemaname is equivalent to databasename)
-* `flagIN`, `flagOUT`, `apply` - these allow us to create "chains of rules" that get applied one after the other. An input flag value is set to 0, and only rules with flagIN=0 are considered at the beginning. When a matching rule is found for a specific query, flagOUT is evaluated and if NOT NULL the query will be flagged with the specified flag in flagOUT. If flagOUT differs from flagIN , the query will exit the current chain and enters a new chain of rules having flagIN as the new input flag. If flagOUT matches flagIN, the query will be re-evaluate again against the first rule with said flagIN. This happens until there are no more matching rules, or apply is set to 1 (which means this is the last rule to be applied)
-* `client_addr` - match traffic from a specific source
+各字段的意义：  
+* `rule_id` - 规则的id。规则是按照rule_id的顺序进行处理的。  
+* `active` - 只有该字段值为1的规则才会加载到runtime数据结构，所以只有这些规则才会被查询处理模块处理。  
+* `username` - 用户名筛选，当设置为非NULL值时，只有匹配的用户建立的连接发出的查询才会被匹配。  
+* `schemaname` - schema筛选，当设置为非NULL值时，只有当连接使用`schemaname`作为默认schema时，该连接发出的查询才会被匹配。(在MariaDB/MySQL中，schemaname等价于databasename)。  
+* `flagIN`, `flagOUT`, `apply` - 这些字段允许我们创建"链式规则"(chains of rules)，一个规则接一个规则。An input flag value is set to 0, and only rules with flagIN=0 are considered at the beginning. When a matching rule is found for a specific query, flagOUT is evaluated and if NOT NULL the query will be flagged with the specified flag in flagOUT. If flagOUT differs from flagIN , the query will exit the current chain and enters a new chain of rules having flagIN as the new input flag. If flagOUT matches flagIN, the query will be re-evaluate again against the first rule with said flagIN. This happens until there are no more matching rules, or apply is set to 1 (which means this is the last rule to be applied)
+* `client_addr` - 通过源地址进行匹配。  
 * `proxy_addr` - match incoming traffic on a specific local IP
 * `proxy_port` - match incoming traffic on a specific local port
-* `digest` - match queries with a specific digest, as returned by `stats_mysql_query_digest`.`digest`
-* `match_digest` - regular expression that matches the query digest. See also [mysql-query_processor_regex](Global-variables#mysql-query_processor_regex)
-* `match_pattern` - regular expression that matches the query text. See also [mysql-query_processor_regex](Global-variables#mysql-query_processor_regex)
-* `negate_match_pattern` - if this is set to 1, only queries not matching the query text will be considered as a match. This acts as a NOT operator in front of the regular expression matching against `match_pattern` or `match_digest`
-* `re_modifiers` - comma separated list of options to modify the behavior of the RE engine. With `CASELESS` the match is case insensitive. With `GLOBAL` the replace is global (replaces all matches and not just the first). For backward compatibility, only `CASELESS` is the enabled by default. See also [mysql-query_processor_regex](Global-variables#mysql-query_processor_regex) for more details.
-* `replace_pattern` - this is the pattern with which to replace the matched pattern. It's done using RE2::Replace, so it's worth taking a look at the online documentation for that: https://github.com/google/re2/blob/master/re2/re2.h#L378. Note that this is optional, and when this is missing, the query processor will only cache, route, or set other parameters without rewriting.
-* `destination_hostgroup` - route matched queries to this hostgroup. This happens unless there is a started transaction and the logged in user has the transaction_persistent flag set to 1 (see `mysql_users` table).
-* `cache_ttl` - the number of milliseconds for which to cache the result of the query. Note: in ProxySQL 1.1 cache_ttl was in seconds
-* `reconnect` - feature not used
-* `timeout` - the maximum timeout in milliseconds with which the matched or rewritten query should be executed. If a query run for longer than the specific threshold, the query is automatically killed. If timeout is not specified, global variable `mysql-default_query_timeout` applies
-* `retries` - the maximum number of times a query needs to be re-executed in case of detected failure during the execution of the query. If retries is not specified, global variable `mysql-query_retries_on_failure` applies 
-* `delay` - number of milliseconds to delay the execution of the query. This is essentially a throttling mechanism and QoS, allowing to give priority to some queries instead of others. This value is added to the `mysql-default_query_delay` global variable that applies to all queries. Future version of ProxySQL will provide a more advanced throttling mechanism.
-* `mirror_flagOUT` and `mirror_hostgroup` - setting related to [mirroring](./mirroring.md) .
-* `error_msg` - query will be blocked, and the specified `error_msg` will be returned to the client
-* `sticky_conn` - not implemented yet
+* `digest` - 通过digest进行匹配，digest的值在`stats_mysql_query_digest.digest`中。  
+* `match_digest` - 通过正则表达式匹配digest。见[mysql-query_processor_regex](Global-variables#mysql-query_processor_regex)。  
+* `match_pattern` - 通过正则表达式匹配查询语句的文本内容。见[mysql-query_processor_regex](Global-variables#mysql-query_processor_regex)。  
+* `negate_match_pattern` - 设置为1时，表示未被`match_digest`或`match_pattern`匹配的才算被成功匹配。也就是说，相当于在这两个匹配动作前加了NOT操作符进行取反。  
+* `re_modifiers` - RE正则引擎的修饰符列表，多个修饰符使用逗号分隔。指定了`CASELESS`后，将忽略大小写。指定了`GLOBAL`后，将替换全局(而不是第一个被匹配到的内容)。为了向后兼容，默认只启用了`CASELESS`修饰符。详见[mysql-query_processor_regex](Global-variables#mysql-query_processor_regex)。  
+* `replace_pattern` - 将匹配到的内容替换为此字段值。它使用的是RE2正则引擎的Replace，所以有必要去看一下RE2的在线手册：https://github.com/google/re2/blob/master/re2/re2.h#L378 。注意，这是可选的，当未设置该字段，查询处理器将不会重写语句，只会缓存、路由以及设置其它参数。  
+* `destination_hostgroup` - 将匹配到的查询路由到该主机组。但注意，如果用户的`transaction_persistent=1`(见`mysql_users`表)，且该用户建立的连接开启了一个事务，则这个事务内的所有语句都将路由到同一主机组，无视匹配规则。  
+* `cache_ttl` - 查询结果缓存的时间长度(单位毫秒)。注意，在ProxySQL 1.1中，cache_ttl的单位是秒。  
+* `reconnect` - 目前不使用该功能。  
+* `timeout` - 被匹配或被重写的查询执行的最大超时时长(单位毫秒)。如果一个查询执行的时间太久(超过了这个值)，该查询将自动被杀掉。如果未设置该值，将使用全局变量`mysql-default_query_timeout`的值。  
+* `retries` - 当在执行查询时探测到故障后，重新执行查询的最大次数。如果未指定，则使用全局变量`mysql-query_retries_on_failure`的值。  
+* `delay` - 延迟执行该查询的毫秒数。本质上是一个限流机制和QoS，使得可以将优先级让位于其它查询。这个值会写入到`mysql-default_query_delay`全局变量中，所以它会应用于所有的查询。将来的版本中将会提供一个更高级的限流机制。  
+* `mirror_flagOUT` 和 `mirror_hostgroup` - [mirroring](https://github.com/malongshuai/proxysql/wiki/Mirroring)相关的设置。  
+* `error_msg` - 查询将被阻塞，然后向客户端返回`error_msg`指定的信息。  
+* `sticky_conn` - 当前还未实现该功能。  
 * `multiplex` - If 0, multiplex will be disabled. If 1, multiplex could be re-enabled if there are is not any other conditions preventing this (like user variables or transactions). If 2, multiplexing is not disabled for just the current query. See [wiki](./Multiplexing#ad-hoc-enabledisable-of-multiplexing) Default is `NULL`, thus not modifying multiplexing policies
-* `log` - query will be logged
-* `apply` - when set to `1` no further queries will be evaluated after this rule is matched and processed (note: `mysql_query_rules_fast_routing` rules will not be evaluated afterwards)
-* `comment` - free form text field, usable for a descriptive comment of the query rule
+* `log` - 查询将记录日志。  
+* `apply` - 当设置为1后，当匹配到该规则后，将立即应用该规则，不会再评估其它的规则(注意：应用之后，将不会评估`mysql_query_rules_fast_routing`中的规则)。  
+* `comment` - 注释说明字段，例如描述规则的意义。  
 
 ### mysql_query_rules_fast_routing
 
-Table `mysql_query_rules_fast_routing` is an extension of mysql_query_rules and is evaluated afterwards for fast routing policies and attributes (**only available in ProxySQL 1.4.7+**).
+`mysql_query_rules_fast_routing`表是`mysql_query_rules`表的一个扩展，在`mysql_query_rules`评估之后再评估fast routing策略和属性。(**ProxySQL 1.4.7+ 才支持快速路由**).
 ```mysql
 Admin> SHOW CREATE TABLE mysql_query_rules_fast_routing\G
 *************************** 1. row ***************************
@@ -309,26 +313,26 @@ Create Table: CREATE TABLE mysql_query_rules_fast_routing (
 1 row in set (0,00 sec)
 ```
 
-The fields have the following semantics:
-* `username` - filtering criteria matching username, a query will match only if the connection is made with the correct username
-* `schemaname` - filtering criteria matching schemaname, a query will match only if the connection uses `schemaname` as default schema (in mariadb/mysql schemaname this is equivalent to databasename)
-* `flagIN` - evaluated in the same way as `flagin` is in `mysql_query_rules` and correlates to the `flagout` / `apply` specified in the `mysql_query_rules` table
-* `destination_hostgroup` - route matched queries to this hostgroup. This happens unless there is a started transaction and the logged in user has the transaction_persistent flag set to 1 (see `mysql_users` table)
-* `comment` - free form text field, usable for a descriptive comment of the query rule
+各字段的意义：
+* `username` - 用户名筛选，只有匹配的用户建立的连接发出的查询才会被匹配。  
+* `schemaname` - schema筛选，只有当连接使用`schemaname`作为默认schema时，该连接发出的查询才会被匹配。(在MariaDB/MySQL中，schemaname等价于databasename)。  
+* `flagIN` - 和`mysql_query_rules`中的`flagin`的评估方式一样，且会关联`mysql_query_rules`表中的`flagout/apply`值。  
+* `destination_hostgroup` - 将匹配到的查询路由到该主机组。但注意，如果用户的`transaction_persistent=1`(见`mysql_users`表)，且该用户建立的连接开启了一个事务，则这个事务内的所有语句都将路由到同一主机组，无视匹配规则。  
+* `comment` - 注释说明字段，例如描述规则的意义。  
 
 ### global_variables
 
-The table `global_variables` defines [Global variables](Global-variables). This is a much simpler table, essentially a key-value store. These are global variables used by ProxySQL and are useful in order to tweak its behaviour.
 
-Global variables are grouped in classes based on their prefix.
-Currently there are 2 classes of global variables, although more classes are in the roadmap:
-* variables prefixed with `admin-` are relevant for Admin module allow tweaking of the admin interface E.G. changing the admin interface (`admin-mysql_ifaces`) or admin credentials (`admin-admin_credentials`)
-* variables prefixed with `mysql-` are relevant for MySQL modules allow tweaking of MySQL-related features. Specifically they include tuning of variables related to:
-  * handling of MySQL traffic
-  * monitor operatations (further prefixed with `mysql-monitor_`)
-  * query caching
+`global_variables`表用于定义[全局变量](https://github.com/malongshuai/proxysql/wiki/Global-variables)。这是一个非常简单的表，本质上是一个key/value存储系统。这些全局变量是ProxySQL所使用的，且很容易根据它们调整ProxySQL的行为。
 
-For more information about particular variables, please see the dedicated section on [global variables](global_variables.md)
+全局变量根据它们的分类，使用前缀进行区分。当前有两类全局变量，但在未来的计划中已经有更多类别的全局变量：  
+* 以`admin-`开头的全局变量是Admin模块相关的变量，用于调整admin管理接口的行为。例如，修改admin接口的监听地址(`admin-mysql_ifaces`)，修改admin的用户凭据(`amdin-admin_credentials`)。  
+* 以`mysql-`开头的全局变量是MySQL模块相关的变量，用于调整MySQL相关的特性。具体来说，它们包括了与以下相关的调优变量：
+  * 处理MySQL请求  
+  * 监控操作(以`mysql-monitor_`开头)  
+  * 查询缓存  
+
+有关特定变量的更多信息，请查看专门描述[全局变量](https://github.com/malongshuai/proxysql/wiki/Global-variables)的部分。
 
 ```mysql
 Admin> SHOW CREATE TABLE global_variables\G
@@ -339,7 +343,9 @@ Create Table: CREATE TABLE global_variables (
     variable_value VARCHAR NOT NULL)
 1 row in set (0.00 sec)
 ```
-For reference, an example of how `global_variables` looks at the time of writing (version 1.2.4):
+
+作为参考，下面的显示的"global_variables"是在编写该文档时(版本1.2.4)的示例：
+
 ```mysql
 Admin> SELECT * FROM global_variables ORDER BY variable_name;
 +----------------------------------------+-------------------------------------------------------------+
@@ -425,7 +431,7 @@ Admin> SELECT * FROM global_variables ORDER BY variable_name;
 ```
 ### scheduler
 
-Table `scheduler` defines [jobs](https://github.com/sysown/proxysql/blob/master/doc/admin_tables.md#scheduler) to be executed at regular intervals.
+`scheduler`表定义了每隔一段时间运行一次的[调度任务](https://github.com/malongshuai/proxysql/wiki/Scheduler)。
 
 ```mysql
 Admin> SHOW CREATE TABLE scheduler\G
@@ -444,11 +450,10 @@ Create Table: CREATE TABLE scheduler (
     comment VARCHAR NOT NULL DEFAULT '')
 1 row in set (0.00 sec)
 ```
-Further details about the scheduler can be found [here](Scheduler)
 
 ## mysql_collations
 
-Here is the statement used to create the `mysql_collations` table:
+下面是创建排序规则表`mysql_collations`的示例：
 
 ```sql
 CREATE TABLE mysql_collations (
@@ -459,23 +464,25 @@ CREATE TABLE mysql_collations (
 )
 ```
 
-The available `(charset, collation)` pairs supported by ProxySQL. In principle, ProxySQL will validate that incoming connections have a supported charset, and will make sure that the pooled backend connections are switched to the correct charset before using them.
+`(charset, collation)`必须是ProxySQL所支持的。原则上，ProxySQL将验证前端发起的请求使用的是受支持的字符集。此外，如果ProxySQL和后端的连接使用的是连接池中的连接时，需要确保该连接已经切换为正确的字符集。
+
+(译注：换句话说，ProxySQL前后两端的连接都必须使用相同的字符集)
 
 # Runtime tables
 
-All the configuration tables listed above have a matching `runtime_` table:
-* runtime_global_variables : runtime version of [global_variables](#global_variables)
-* runtime_mysql_replication_hostgroups : runtime version of [mysql_replication_hostsgroups](#mysql_replication_hostsgroups)
-* runtime_mysql_servers : runtime version of [mysql_servers](#mysql_servers)
-* runtime_mysql_users : runtime version of [mysql_users](#mysql_users)
-* runtime_scheduler : runtime version of [scheduler](#scheduler)
+以上所列出的所有的表都有一个与之对应的`runtime_`表：
+* runtime_global_variables：runtime版的[global_variables](#global_variables)
+* runtime_mysql_replication_hostgroups：runtime版的[mysql_replication_hostsgroups](#mysql_replication_hostsgroups)
+* runtime_mysql_servers：runtime版的[mysql_servers](#mysql_servers)
+* runtime_mysql_users：runtime版的[mysql_users](#mysql_users)
+* runtime_scheduler：runtime版的[scheduler](#scheduler)
 
-#### A note on `main` schema
+#### 需要注意`main` schema的一点
 
-Note that all the content of the in-memory tables (main database) are *lost* when ProxySQL is restarted if their content wasn't saved on disk database.
+以上`main`中的配置全都是内存数据库中的内容，如果没有将它们持久化到磁盘数据库中，在ProxySQL重启、崩溃时，这些配置将全部**丢失**。
 
 # disk database
 
-The "disk" database has exactly the same tables as the "main" database (minus the `runtime_` tables), with the same semantics. The only major difference is that these tables are stored on disk, instead of being stored in-memory. Whenever ProxySQL is restarted, the in-memory "main" database will be populated starting from this database.
+"disk"数据库和`main`数据库中拥有的表完全一致(除了`runtime_`版的表)，且字段也完全相同。唯一的区别是disk数据库中的数据都是已经持久化到磁盘上的，而`main`数据库中的数据都是内存数据库中的内容。当重启ProxySQL时，`main`数据库将根据`disk`数据库中的内容进行填充。
 
-Note that all the content of the in-memory tables (main database) are *lost* when ProxySQL is restarted if their content wasn't saved on disk database.
+以上`main`中的配置全都是内存数据库中的内容，如果没有将它们持久化到磁盘数据库中，在ProxySQL重启、崩溃时，这些配置将全部**丢失**。
