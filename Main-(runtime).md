@@ -1,4 +1,4 @@
-## main中所有的表
+## Listing all tables
 
 ```mysql
 Admin> SHOW TABLES FROM main;
@@ -38,7 +38,7 @@ Admin> SHOW TABLES FROM main;
 - [MySQL Collations](#mysql_collations)  
 - [Runtime Tables](#runtime-tables)  
 
-### 表：mysql_servers
+### mysql_servers
 
 `mysql_servers`表用于定义后端MySQL Servers：
 
@@ -142,7 +142,7 @@ Create Table: CREATE TABLE mysql_group_replication_hostgroups (
 * `max_transactions_behind` - 当某节点延后于写节点时，为了防止读取到过期数据，ProxySQL可能会自动避开该节点。该字段决定最多延后写节点多少个事务(具体延后的事务数量可以从MySQL的`sys.gr_member_routing_candidate_status`表中的`transaction_behind`字段获取)，延后的事务数量超出该值时，ProxySQL就会自动避开这个节点。  
 * `comment` - 该字段用于说明、注释，可随便定义。  
 
-### 表：mysql_galera_hostgroups
+### mysql_galera_hostgroups
 
 表`mysql_galera_hostgroups`定义后端使用Galera或者PXC(Percona XtraDB Cluster)的主机组。
 
@@ -177,7 +177,7 @@ Create Table: CREATE TABLE mysql_galera_hostgroups (
 * `max_transactions_behind` - 当某节点延后于写节点时，为了防止读取到过期数据，ProxySQL可能会自动避开该节点。该字段决定最多延后写节点多少个事务(具体延后的事务数量可以通过查询变量`wsrep_local_recv_queue`获取)，延后的事务数量超出该值时，ProxySQL就会自动避开这个节点。  
 * `comment` - 该字段用于说明、注释，可随便定义。  
 
-### 表：mysql_users
+### mysql_users
 
 `mysql_users`表定义MySQL用户，用于连接到后端。
 
@@ -203,7 +203,7 @@ Create Table: CREATE TABLE mysql_users (
 1 row in set (0.00 sec)
 ```
 
-个字段的意义：  
+各字段的意义：  
 * `username`, `password` - 前端连接到ProxySQL以及ProxySQL连接到后端时使用的用户凭据，见[密码管理](Password-management)  
 * `active` - `active = 0`的用户会保留在库中，但不会加载到runtime数据结构中。  
 * `default_hostgroup` - 如果该用户发送的查询语句无法匹配任何规则，则该查询会路由到该字段指定的默认组中。  
