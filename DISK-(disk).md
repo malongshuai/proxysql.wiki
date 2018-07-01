@@ -1,7 +1,7 @@
-The `disk` schema persists configuration to disk.  
-The persistent configuration will be available on next restarts.
+`disk` schema 用于将配置持久化到磁盘上。配置持久化后，下次重启ProxySQL时就会读取这些已被持久化的配置。
 
-## list all tables
+## `disk`中的表
+
 ```mysql
 Admin> SHOW TABLES FROM disk;
 +------------------------------+
@@ -18,5 +18,4 @@ Admin> SHOW TABLES FROM disk;
 7 rows in set (0.00 sec)
 ```
 
-These tables are the persistent equivalent of configuration of [in-memory tables](./Tables-in-main-database-(config)).  
-Configuration on in-memory tables is lost across restart, while the content of configuration on disk tables is persistent.
+这些表完全对应于[内存数据库中的表]((./Tables-in-main-database-(config)))，只不过在ProxySQL重启或崩溃时，内存中的这些表会丢失，而磁盘数据库中的这些表不会丢失。
