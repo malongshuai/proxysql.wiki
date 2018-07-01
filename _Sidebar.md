@@ -6,7 +6,7 @@
   - [用户配置](Users-configuration)
   - [密码管理](Password-management)
   - [定时调度功能](Scheduler)
-  - [Query Logging](Query-Logging)
+  - [关于查询日志](Query-Logging)
   - [The Admin Schemas](The-Admin-Schemas)
     - [MAIN (runtime)](Main-(runtime))
       - [Servers](https://github.com/malongshuai/proxysql/wiki/Main-(runtime)#mysql_servers)
