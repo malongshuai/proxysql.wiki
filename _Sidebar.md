@@ -11,6 +11,7 @@
     - [MAIN库(runtime)](Main-(runtime))
       - [Servers](https://github.com/malongshuai/proxysql/wiki/Main-(runtime)#mysql_servers)
       - [Replication Hostgroups](https://github.com/malongshuai/proxysql/wiki/Main-(runtime)#mysql_replication_hostgroups)
+      - [MySQL users](https://github.com/malongshuai/proxysql/wiki/Main-(runtime)#mysql_users)
       - [Query Rules](https://github.com/malongshuai/proxysql/wiki/Main-(runtime)#mysql_query_rules)
       - [Query Rules Fast Routing](https://github.com/malongshuai/proxysql/wiki/Main-(runtime)#mysql_query_rules_fast_routing)
       - [Global Variables](https://github.com/malongshuai/proxysql/wiki/Main-(runtime)#global_variables)
