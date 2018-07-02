@@ -1,12 +1,12 @@
 ### The `stats` database
 
-This database contains metrics gathered by ProxySQL with respect to its internal functioning. Here you will find information on how often certain counters get triggered and the execution times of the queries that pass through ProxySQL.
+这个数据库包含了ProxySQL收集的关于其内部功能的指标。通过这个数据库，你可以直到触发某个计数器的频率，途经ProxySQL的查询执行次数等等。
 
-A user that connects to Admin with `admin-stats_credentials` credentials can only access to this schema.
+使用`admin-stats_credentials`用户连接到Admin管理接口也可以访问这个schema。
 
-Generally, the tables from this database are populated on the fly when the SQL query against them is execute, by examining in-memory data structures.
+通常，这个库中的表是在对它们进行SQL查询的时候，临时检查内存数据库来填充的。
 
-Here are the tables from the "stats" database:
+`stats`中包含的表有：
 
 ```sql
 Admin> show tables from stats;
@@ -24,18 +24,18 @@ Admin> show tables from stats;
 7 rows in set (0.00 sec)
 ```
 
-The purposes of the tables are as follows:
-* `stats_mysql_query_rules` - counts how many times each query rule was matched by queries
-* `stats_mysql_commands_counters` - counts how many times each type of SQL command was executed (e.g. `UPDATE`, `DELETE`, `TRUNCATE`, etc.) and how much time those executions took
-* `stats_mysql_processlist` - a table that simulates the results of the "SHOW PROCESSLIST" mysqld command. This table will contain similar information aggregated across all backends
-* `stats_mysql_connection_pool` - a table that contains the statistics related to the usage of the connection pool for each backend server in each hostgroup
-* `stats_mysql_query_digest` - a table that contains statistics related to the queries routed through the ProxySQL server. How many times each query was executed, and the total execution time are just several provided stats. Here the queries are stripped from their numerical and literal parameters, which are replaced with a question mark, in order to be able to group all queries of the same type under the same row.
-* `stats_mysql_query_digest_reset` - identical to `stats_mysql_query_digest`, but querying it also atomically resets the internal statistics to zero. This can be used, for example, before making a change, to be able to compare the statistics before and after the change. This table can also be queried at regular interval to understand how workload change over time. Since ProxySQL has an internal database, it is also possible to save the result into an internal table.
-* `stats_mysql_global` - global statistics such as total number of queries, total number of successful connections, etc. The list of variables is expected to grow in future release.
+各表的作用：  
+* `stats_mysql_query_rules` - 每个查询规则被查询语句匹配的次数。  
+* `stats_mysql_commands_counters` - 每种类型的SQL命令(例如`UPDATE`, `DELETE`, `TRUNCATE`等)已执行的次数，以及它们执行时花费的时间。  
+* `stats_mysql_processlist` - 模仿MySQL命令"SHOW PROCESSLIST"结果的表。该表集合了所有后端的信息。  
+* `stats_mysql_connection_pool` - 包含和每个主机组中**每个后端节点**的连接池使用情况相关的统计数据。  
+* `stats_mysql_query_digest` - 该表包含通过ProxySQL路由出去的各类查询相关统计数据。查询的类指的是**参数相同，值不同**的查询，只要参数相同，这部分参数就会计算成十六进制的hash部分，并通过"?"替代这些参数(译注：`select * from t where id=?`)。这样一来，就能将各个查询语句进行分类。  
+* `stats_mysql_query_digest_reset` - 和`stats_mysql_query_digest`完全一致，但查询它时会自动将内部统计数据重置为0。某些情况下，这是很有用的技术。例如，做了一个配置修改，需要比较修改前后的统计数据。还可以通过定期查询该表来了解一段时间内的负荷的变化情况。由于ProxySQL有一个内部数据库，所以也可以将该表数据保存到内部表中。  
+* `stats_mysql_global` - 全局统计数据，例如查询的总数量、成功连接的总数量等。计划在将来版本中增加该表中变量的数量，以便统计更多全局数据。
 
 ## stats_mysql_query_rules
 
-Here is the statement used to create the `stats_mysql_query_rules` table:
+以下是创建表`stats_mysql_query_rules`的语句：
 
 ```sql
 CREATE TABLE stats_mysql_query_rules (
@@ -44,13 +44,13 @@ CREATE TABLE stats_mysql_query_rules (
 )
 ```
 
-The fields have the following semantics:
-* `rule_id` - the id of the rule, can be joined with the `main.mysql_query_rules` table on the `rule_id` field.
-* `hits` - the total number of hits for this rule. One hit is registered if the current incoming query matches the rule. Each time a new query that matches the rule is processed, the number of hits is increased.
+各字段的意义如下：
+* `rule_id` - 规则的id，通过该字段，可以和`main.mysql_query_rules`表在`rule_id`字段上进行联接。  
+* `hits` - 该规则被匹配命中的总次数。每当一个查询匹配到该规则时，命中数就加1。
 
 ## stats_mysql_commands_counters
 
-Here is the statement used to create the `stats_mysql_commands_counters` table:
+以下是创建`stats_mysql_commands_counters`表的语句：
 
 ```sql
 CREATE TABLE stats_mysql_commands_counters (
@@ -72,17 +72,17 @@ CREATE TABLE stats_mysql_commands_counters (
 )
 ```
 
-The fields have the following semantics:
-* `command` - the type of SQL command that has been executed. Examples: `FLUSH`, `INSERT`, `KILL`, `SELECT FOR UPDATE`, etc.
-* `Total_Time_us` - the total time spent executing commands of that type, in microseconds
-* total_cnt - the total number of commands of that type executed
-* cnt_100us, cnt_500us, ..., cnt_10s, cnt_INFs - the total number of commands of the given type which executed within the specified time limit and the previous one. For example, cnt_500us is the number of commands which executed within 500 microseconds, but more than 100 microseconds (because there's also a cnt_100us field). cnt_INFs is the number of commands whose execution exceeded 10 seconds.
+各字段的意义：  
+* `command` - SQL命令的类型，例如: `FLUSH`, `INSERT`, `KILL`, `SELECT FOR UPDATE`等。  
+* `Total_Time_us` - 执行命令所花的时间长度(单位毫秒)。  
+* total_cnt - 每种类型的SQL命令总共执行的次数。  
+* cnt_100us, cnt_500us, ..., cnt_10s, cnt_INFs - 某种类型SQL命令的"执行所花时间在给定时间段内"的数量。例如，`cnt_500us`指的是执行所花时间在100微秒到500微秒内的命令数量(因为存在`cnt_100us`字段)。`cnt_INFs`是执行时间超过10秒的命令数量。  
 
-Note: statistics for table `stats_mysql_commands_counters` are processed only if global variable `mysql-commands_stats` is set to `true` . This is the default, and used for other queries processing. It is recommended to **NOT** disable it.
+注意：只有当全局变量`mysql-commands_stats`设置为`true`时，才会统计该表中的数据。默认情况下，这个全局变量是开启的，还用于处理其它查询。建议**不要禁用**该全局变量。
 
 ## stats_mysql_processlist
 
-Here is the statement used to create the `stats_mysql_processlist` table:
+以下是创建`stats_mysql_processlist`表的语句：
 
 ```sql
 CREATE TABLE stats_mysql_processlist (
@@ -103,21 +103,22 @@ CREATE TABLE stats_mysql_processlist (
 )
 ```
 
-The fields have the following semantics:
-* `ThreadID` - the internal ID of the thread within ProxySQL. This is a 0-based numbering of the threads
-* `SessionID` - the internal global numbering of the ProxySQL sessions, or clients' connections (frontend). It's useful to be able to uniquely identify such a session, for example in order to be able to kill it, or monitor a specific session only.
-* `user` - the user with which the MySQL client connected to ProxySQL in order to execute this query
-* `db` - the schema currently selected
-* `cli_host`, `cli_port` - the (host, port) pair of the TCP connection between the MySQL client and ProxySQL
-* `hostgroup` - the current hostgroup. If a query being processed, this is the hostgroup towards which the query was or will be routed, or the default hostgroup. The routing is done by default in terms of the default destination hostgroup for the username with which the MySQL client connected to ProxySQL (based on `mysql_users` table, but it can be modified on a per-query basis by using the query rules in `mysql_query_rules`
-* `l_srv_host`, `l_srv_port` - the local (host, port) pair of the TCP connection between ProxySQL and the backend MySQL server from the current hostgroup
-* `srv_host`, `srv_port` - the (host, port) pair on which the backend MySQL server is listening for TCP connections
-* `command` - the type of MySQL query being executed (the MySQL command verb)
-* `time_ms` - the time in millisecond for which the query has been in the specified command state so far
-* `info` - the actual query being executed
+各字段的意义：  
+* `ThreadID` - ProxySQL的内部的线程ID，这些线程ID从0开始递增。  
+* `SessionID` - ProxySQL内部的全局会话id，或者说是和前端客户端建立的连接id。通过这个id可以很轻松地区分出每个会话，例如要杀掉某个会话、要监控某个会话。  
+* `user` - MySQL客户端连接到ProxySQL使用的user。  
+* `db` - 当前使用的schema。  
+* `cli_host`, `cli_port` - MySQL客户端和ProxySQL建立的连接所使用的地址和端口(host, port)。(译注：是客户端的套接字地址)
+* `hostgroup` - 当前的主机组。如果是正在执行的查询，则该主机组是查询需要路由到的位置(它可能是默认主机组)。默认情况下，路由的目标主机组是依据MySQL客户端连接ProxySQL时所使用的用户名决定的(各用户的默认主机组定义在`mysql_users`表中，但通过修改查询规则`mysql_query_rules`可以基于查询来决定路由目标)  
+* `l_srv_host`, `l_srv_port` - 本地ProxySQL端和后端MySQL建立的TCP连接所使用的地址和端口号(host, port)。(译注：是ProxySQL本地端的套接字地址)  
+* `srv_host`, `srv_port` - 后端MySQL监听TCP连接的地址(host, port)。  
+* `command` - 正在执行的查询命令类型。  
+* `time_ms` - 查询处于当前状态到目前为止已经持续了多长时间(单位毫秒)。  
+* `info` - 实际被执行的查询语句。  
 
-Please note that this is just a snapshot in time of the actual MySQL queries being run. There is no guarantee that the same queries will be running a fraction of a second later.
-Here is what the results look like:
+注意，这个表中的结果只是当前正在执行的查询的一个快照状态。第二次查询该表，可能数据会不同。
+
+以下是该表的一个示例数据结果：
 
 ```sql
 mysql> select * from stats_mysql_processlist;
@@ -132,12 +133,11 @@ mysql> select * from stats_mysql_processlist;
 4 rows in set (0.02 sec)
 ```
 
-**Note:** ProxySQL also support the commands **SHOW PROCESSLIST** and **SHOW FULL PROCESSLIST** to return information related to current sessions.
-
+**注意：** ProxySQL也支持**SHOW PROCESSLIST**和**SHOW FULL PROCESSLIST**命令来返回当前会话相关的信息。
 
 ## stats_mysql_connection_pool
 
-Here is the statement used to create the `stats_mysql_connection_pool` table:
+以下是创建`stats_mysql_connection_pool`表的语句：  
 ```sql
 CREATE TABLE stats_mysql_connection_pool (
     hostgroup VARCHAR,
@@ -154,23 +154,25 @@ CREATE TABLE stats_mysql_connection_pool (
     Latency_us INT)
 ```
 
-Each row represents a backend server within a hostgroup. The fields have the following semantics:
-* hostgroup - the hostgroup in which the backend server belongs. Note that a single backend server can belong to more than one hostgroup
-* srv_host, srv_port - the TCP endpoint on which the mysqld backend server is listening for connections
-* status - the status of the backend server. Can be ONLINE, SHUNNED, OFFLINE_SOFT, OFFLINE_HARD. See the description of the `mysql_servers` table above for more details about what each status means
-* ConnUsed - how many connections are currently used by ProxySQL for sending queries to the backend server
-* ConnFree - how many connections are currently free. They are kept open in order to minimize the time cost of sending a query to the backend server
-* ConnOK - how many connections were established successfully.
-* ConnERR - how many connections weren't established successfully.
-* Queries - the number of queries routed towards this particular backend server
-* Bytes_data_sent - the amount of data sent to the backend. This does not include metadata (packets' headers)
-* Bytes_data_recv - the amount of data received from the backend. This does not include metadata (packets' headers, OK/ERR packets, fields' description, etc)
-* Latency_us - the currently ping time in microseconds, as reported from Monitor
+组中的每一行都代表组中的一个节点。
+
+各字段的意义如下：  
+* hostgroup - 该后端节点所在的组。注意，一个后端节点可以同时属于多个组。  
+* srv_host, srv_port - 后端MySQL节点监听TCP连接的地址和端口。  
+* status - 后端节点的状态。可能值为：ONLINE, SHUNNED, OFFLINE_SOFT, OFFLINE_HARD。详细信息以及各状态的意义，见[mysql_servers](https://github.com/malongshuai/proxysql/wiki/Main-(runtime)#mysql_servers)表。  
+* ConnUsed - ProxySQL当前使用了多少个连接来发送查询给**该后端**节点。  
+* ConnFree - 当前和**该后端**有多少个空闲连接。这些空闲连接保持打开状态，以便稍后能尽快且尽量少开销地发送查询给该后端节点。  
+* ConnOK - 和该后端已成功建立的连接数量。  
+* ConnERR - 和该后端未成功建立的连接数量。  
+* Queries - 路由到该后端节点的查询总数。  
+* Bytes_data_sent - 已发送给该后端节点的字节总数。不包括元数据(数据包的包头)。  
+* Bytes_data_recv - 已发送给该后端节点的字节总数。不包括元数据(数据包的包头、OK/ERR数据包，数据包的字段描述符等)。  
+* Latency_us - Monitor模块发起ping检查时报告的当前ping时间，单位微秒。  
 
 
 ## stats_mysql_query_digest and stats_mysql_query_digest_reset
 
-Here is the statement used to create the `stats_mysql_query_digest` table:
+以下是创建`stats_mysql_query_digest`表的语句：  
 
 ```sql
 CREATE TABLE stats_mysql_query_digest (
@@ -189,7 +191,7 @@ CREATE TABLE stats_mysql_query_digest (
 )
 ```
 
-Each row represents a class of queries all having the same parameters (but with different values) routed through ProxySQL. Here's how a typical result looks like:
+每一行代表一类(参数相同，但值不同)通过ProxySQL路由的查询。例如：
 
 ```bash
 mysql> select * from stats_mysql_query_digest order by count_star desc limit 2;
@@ -199,32 +201,29 @@ mysql> select * from stats_mysql_query_digest order by count_star desc limit 2;
 | test       | root     | 0x7721D69250CB40   | SELECT c FROM sbtest3 WHERE id=? | 8122800    | 1441091306 | 1441101551 | 7032352665 | 1010     | 117541   |
 | test       | root     | 0x3BC2F7549D058B6F | SELECT c FROM sbtest4 WHERE id=? | 8100134    | 1441091306 | 1441101551 | 7002512958 | 101      | 102285   |
 +------------+----------+--------------------+----------------------------------+------------+------------+------------+------------+----------+----------+
-
 ```
 
-The fields have the following semantics:
-* hostgroup - the hostgroup where the query was sent. A value of `-1` represent a query hitting the Query Cache
-* schemaname - the schema that is currently being queried
-* username - the username with which the MySQL client connected to ProxySQL
-* digest - a hexadecimal hash that uniquely represents a query with its parameters stripped
-* digest_text - the actual text with its parameters stripped
-* count_star - the total number of times the query has been executed (with different values for the parameters)
-* first_seen - unix timestamp, the first moment when the query was routed through the proxy
-* last_seen - unix timestamp, the last moment (so far) when the query was routed through the proxy
-* sum_time - the total time in microseconds spent executing queries of this type. This is particularly useful to figure out where the most time is spent in your application's workload, and provides a good starting point for where to improve
-* min_time, max_time - the range of durations to expect when executing such a query. min_time is the minimal execution time seen so far, while max_time represents the maximal execution time, both in microseconds.
+各字段的意义：  
+* hostgroup - 查询将要路由到的目标主机组。如果值为`-1`，则表示命中了查询缓存，直接从缓存取数据返回给客户端。  
+* schemaname - 当前正在执行的查询所在的schema名称。  
+* username - MySQL客户端连接到ProxySQL使用的用户名。  
+* digest - 一个十六进制的hash值，唯一地代表并替换查询中的参数部分(译注：从上面示例结果中可以看到，`0x...`代表的是`id=?`的`?`部分)。  
+* digest_text - 实际执行的参数被替换为"?"的查询语句(译注：见上面示例)。  
+* count_star - 该查询(参数相同、值不同)总共被执行的次数。  
+* first_seen - unix格式的timestamp时间戳，表示该查询首次被ProxySQL路由出去的时间点。  
+* last_seen - unix格式的timestamp时间戳，到目前为止，上一次该查询被ProxySQL路由出去的时间点。  
+* sum_time - 执行该类查询所花的总时间(单位微秒)。在想要找出程序中哪部分语句消耗时间最长的语句时非常有用，此外根据这个结果还能提供一个如何提升性能的良好开端。  
+* min_time, max_time - 执行该类查询的预期时间范围。`min_time`表示的是目前为止执行该类查询所花的最短时间，`max_time`则是目前为止，执行该类查询所花的最长时间，单位都是微秒。
 
-Note that the times in this table refers to the time elapsed between the time in which ProxySQL receives the query from the client, and the time in which ProxySQL is ready to send the query to the client. Therefore these timers represent the elapsted time as close as possible as seen from the client. To be more precise, it is possible that before executing a query, ProxySQL needs to change charset or schema, find a new backend if the current one is not available anymore, run the query on a different backend if the current one fails, or wait a connection to become free because currently all the connection are in use.
+注意，该表中的查询所花时长是指ProxySQL从接收到客户端查询开始，到ProxySQL准备向客户端发送查询结果的时长。因此，这些时间更像是客户端看到的发起、接收的时间间隔(尽管客户端到服务端数据传输也需要时间)。更精确一点，在执行查询之前，ProxySQL可能需要更改字符集或模式，可能当前后端不可用(当前后端执行语句失败)而找一个新的后端，可能因为所有连接都繁忙而需要等待空闲连接。这些都不应该计算到查询执行所花时间内。  
 
-**Note:** statistics for table `stats_mysql_query_digest` are processed only if global variable `mysql-query_digests` is set to `true` . This is the default, and used for other queries processing. It is recommended to **NOT** disable it.
+**注意**：只有当全局变量`mysql-query_digests=true`时，才会统计`stat_mysql_query_digest`中的数据。该全局变量默认已开启，**不建议**将其禁用。
 
-
-The `stats_mysql_query_digest_reset` table is identical in content and structure, but querying it also atomically resets the internal statistics to zero.
-
+`stats_mysql_query_digest_reset`和上面的表内容、结构完全一致，但每次查询该表后都会自动将内部统计数据重置为0。
 
 ## stats_mysql_global
 
-Here is the statement used to create the `stats_mysql_global` table:
+以下是创建`stats_mysql_global`表的语句：  
 
 ```sql
 CREATE TABLE stats_mysql_global (
@@ -233,16 +232,16 @@ CREATE TABLE stats_mysql_global (
 )
 ```
 
-Each row represents a global statistic at the proxy level related to MySQL. Currently, the available variables are:
-* Client_Connections_aborted - number of frontend connections aborted due to invalid credential or max_connections reached
-* Client_Connections_connected - number of frontend connections currently connected
-* Client_Connections_created - number of frontend connections created so far
-* Questions - total number of queries sent from frontends
-* Slow_queries - number of queries that ran for longer than the threshold in milliseconds defined in global variable `mysql-long_query_time`
+每行代表一个ProxySQL层与后端MySQL的全局统计数据，包含的变量有：  
+* Client_Connections_aborted - 前端和ProxySQL建立连接时由于凭据错误或达到 `max_connections` 而中断的连接数量。  
+* Client_Connections_connected - 当前前端和ProxySQL已建立的连接数量。  
+* Client_Connections_created - 到目前为止，前端和ProxySQL已经成功建立过多少个连接。  
+* Questions - 前端已经发送过多少个查询。  
+* Slow_queries - 查询执行时间超过全局变量`mysql-long_query_time`所定义的阈值的查询数量。  
 
-The same output is available using the **SHOW MYSQL STATUS** command.
+使用 **SHOW MYSQL STATUS** 命令可以获取相关的输出结果。
 
-Example:
+示例：  
 ```sql
 Admin> select * from stats.stats_mysql_global;
 +------------------------------+----------------+
@@ -255,4 +254,3 @@ Admin> select * from stats.stats_mysql_global;
 | Slow_queries                 | 0              |
 +------------------------------+----------------+
 ```
-
