@@ -31,7 +31,7 @@
   - [ProxySQL Cluster](ProxySQL-Cluster)(不翻译)
   - [Clickhouse Support](ClickHouse-Support)(不翻译)
 - [一步一步配置ProxySQL(HOWTO)](ProxySQL-Configuration)
-- [ProxySQL读/写分离(HOWTO)](ProxySQL-Read-Write-Split-(HOWTO))
+- [ProxySQL读/写分离方法论(HOWTO)](ProxySQL-Read-Write-Split-(HOWTO))
 - [ProxySQL的线程](ProxySQL-Threads)
   - [Watchdog](Watchdog)
 - [Multiplexing](Multiplexing)
