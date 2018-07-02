@@ -1,16 +1,14 @@
 # Mini HOW TO on ProxySQL Configuration
 
+本HOWTO文档用于描述如何一步一步配置ProxySQL的各部分。*但注意，本文不是完整的使用指南。*
 
-This mini HOWTO described how to configure some of the component of ProxySQL step by step.
-_This is not a complete guide_.
-
-We assume you are already aware of ProxySQL architecture, and this HOWTO assumes that ProxySQL is being reconfigured using the standard SQL admin interface, available by default connecting to <a name="p6032"></a> port 6032 using trivial (changable) credentials:
+假定你已经对ProxySQL的架构有所了解。本文对ProxySQL的所有配置都是使用Admin管理接口完成的，该管理接口的默认端口号为6032，`admin:admin`是admin接口默认的具有读、写权限的用户、密码：
 
 ```
 $ mysql -u admin -padmin -h 127.0.0.1 -P6032
 ```
 
-First, let's verify that there is nothing configured. No entries in `mysql_servers`, nor in `mysql_replication_hostgroups` or `mysql_query_rules` tables.
+首先确定当前没有任何配置项：`mysql_servers`、`mysql_replication_hostgroups`和`mysql_query_rules`表中都没有任何记录。
 
 ``` sql
 mysql> \R Admin>
@@ -27,8 +25,7 @@ Empty set (0.00 sec)
 
 ### Add backends
 
-For this demo, I started 3 mysql servers locally using MySQL Sandbox.
-Let’s add them to ProxySQL.
+在本实验中，我在本地启动了3个MySQL节点作为后端。首先将它们添加到ProxySQL中。
 
 ``` sql
 Admin> INSERT INTO mysql_servers(hostgroup_id,hostname,port) VALUES (1,'127.0.0.1',21891);
@@ -51,17 +48,18 @@ Admin> SELECT * FROM mysql_servers;
 3 rows in set (0.00 sec)
 ```
 
-All looks good so far.
+目前看来，一切正常。
 
-> NOTE: By default, MySQL sandbox will set read_only = 0 on slaves. Set `set global read_only = 1` on the slaves.
+> 注意：默认情况下，MySQL复制的slave节点`read_only=0`，所以需要先将各slave节点设置为`read_only=1`。
 
 
 ### Configure monitoring
 
-ProxySQL constantly monitors the servers it has configured. To do so, it is important to configure some variables.
-Let’s configure them.
+ProxySQL会持续不断地监控它已经配置好的后端。为此，配置一些变量很重要。
 
-Add the credentials of the users required to monitor the backend (the user needs to be already created in mysql server):
+添加Monitor模块监控后端所使用的用户凭据(要求**后端mysql节点**已经创建好这些用户)。
+
+(译注：下面的语句中使用的用户名和密码都是"monitor")
 
 ``` sql
 Admin> UPDATE global_variables SET variable_value='monitor' WHERE variable_name='mysql-monitor_username';
@@ -71,7 +69,7 @@ Admin> UPDATE global_variables SET variable_value='monitor' WHERE variable_name=
 Query OK, 1 row affected (0.00 sec)
 ```
 
-Then we configure the various monitoring intervals:
+然后配置各种监控的时间间隔：
 
 ``` sql
 Admin> UPDATE global_variables SET variable_value='2000' WHERE variable_name IN ('mysql-monitor_connect_interval','mysql-monitor_ping_interval','mysql-monitor_read_only_interval');
@@ -102,9 +100,9 @@ Admin> SELECT * FROM global_variables WHERE variable_name LIKE 'mysql-monitor_%'
 17 rows in set (0.00 sec)
 ```
 
-There are a lot of variables, and some are not used (yet) or not relevant for this howto. For now consider only the ones I listed before.
-Changes related to MySQL Monitor in table `global_variables` take places only after running the command `LOAD MYSQL VARIABLES TO RUNTIME`, and they are permanently stored to disk after running `SAVE MYSQL VARIABLES TO DISK` .
-Details [here](https://github.com/sysown/proxysql/blob/v1.1.1/doc/configuration_system.md) .
+有很多相关的变量，但在本HOWTO文档中并不全都用上。在此文档中，只需考虑已经使用过的变量即可。
+
+对`global_variables`表修改后，需要先允许`LOAD MYSQL VARIABLES TO RUNTIME`才会加载到runtime中并生效。如果想要这些配置永久保存到磁盘数据库中，则允许`SAVE MYSQL VARIABLES TO DISK`。详细内容参见[多层次配置系统](https://github.com/malongshuai/proxysql/wiki/Configuring-ProxySQL)。
 
 ``` sql
 Admin> LOAD MYSQL VARIABLES TO RUNTIME;
@@ -116,8 +114,7 @@ Query OK, 54 rows affected (0.02 sec)
 
 ### Backend's health check
 
-Now, let’s see if ProxySQL is able to communicate with these hosts.
-ProxySQL has several tables where stores monitoring information.
+现在，对后端做健康检查，确定ProxySQL是否能和这些后端节点通信。ProxySQL使用了几张表来存储这些监控信息。
 
 ``` sql
 Admin> SHOW DATABASES;
@@ -145,8 +142,7 @@ Admin> SHOW TABLES FROM monitor;
 6 rows in set (0.00 sec)
 ```
 
-Not all the tables in monitor are currently used.
-For now we can check the relevant tables with the follow queries:
+现在，我们可以使用下面的查询语句来查询相关的表数据。
 
 ``` sql
 Admin> SELECT * FROM monitor.mysql_server_connect_log ORDER BY time_start_us DESC LIMIT 10;
@@ -184,10 +180,11 @@ Admin> SELECT * FROM monitor.mysql_server_ping_log ORDER BY time_start_us DESC L
 10 rows in set (0.01 sec)
 ```
 
-We can conclude that all of the configured servers are healthy.
-One important thing to note here is that monitoring on connect and ping is performed based on the content of the table `mysql_servers`, even before this is loaded to RUNTIME. This approach is intentional: in this way it is possible to perform basic health checks before adding the nodes in production.
+我们可以得出结论，配置的所有后端服务器节点都是健康的。
 
-Now that we know that the servers are correctly monitored and alive, let’s enable them.
+这里需要注意的一件重要的事情是，对connect和ping的监控是基于`mysql_servers`表的内容执行的，甚至是在其加载到RUNTIME之前。这是有意为之的：通过这种方式，可以在节点添加到生产环境之前执行一些基本的健康检查。
+
+现在我们已经知道了所有的节点都被合理监控且它们都正常，现在启用它们。
 
 ``` sql
 Admin> LOAD MYSQL SERVERS TO RUNTIME;
@@ -207,25 +204,25 @@ Admin> SELECT * FROM mysql_servers;
 
 ## MySQL replication hostgroups
 
-Let's check another table in the monitor schema , `monitor.mysql_server_read_only_log`:
+现在监控monitor库中的另一个表`monitor.mysql_server_read_only_log`。
 
 ``` sql
 Admin> SELECT * FROM monitor.mysql_server_read_only_log ORDER BY time_start_us DESC LIMIT 10;
 Empty set (0.00 sec)
 ```
 
-This table is currently empty.
-The reason is that ProxySQL checks the value of `read_only` only for servers configured in hostgroups that are configured in `mysql_replication_hostgroups`. This table is currently empty:
+当前该表为空。因为ProxySQL只会监控那些已经配置在`mysql_replication_hostgroups`表中的节点的`read_only`属性。而该表当前还是空表。
 
 ``` sql
 Admin> SELECT * FROM mysql_replication_hostgroups;
 Empty set (0.00 sec)
 ```
 
-But what is the functionality of this table?
-With this table, the listed hostgroups can be configured in pairs of writer and reader hostgroups.
-ProxySQL will monitor the value of `read_only` for all the servers in specified hostgroups, and based on the value of `read_only` will assign the server to the writer or reader hostgroups.
-To make an example:
+该表有何作用？有了该表，可以指定该表中的组哪些是写组，哪些是读组。
+
+ProxySQL将会监控特定组中节点的`read_only`属性，并根据节点的`read_only`值将节点分配到读组、写组。
+
+例如：
 
 ``` sql
 Admin> SHOW CREATE TABLE mysql_replication_hostgroups\G
@@ -242,11 +239,11 @@ Admin> INSERT INTO mysql_replication_hostgroups VALUES (1,2,'cluster1');
 Query OK, 1 row affected (0.00 sec)
 ```
 
-Now, all the servers that are either configured in hostgroup 1 or 2 will be moved to the correct hostgroup:
-* If they have `read_only=0` , they will be moved to hostgroup 1
-* If they have `read_only=1` , they will be moved to hostgroup 2
+现在，所有的节点都配置在hostgroup 1或2中，且根据`read_only`的值将节点移到合理的组中：
+* 如果某节点的`read_only=0`，它们将移到hostgroup 1。这个组是写组。  
+* 如果某节点的`read_only=1`，它们将移到hostgroup 2。这个组是读组。  
 
-But at this moment, the algorithm is still not running, because the new table isn't loaded at runtime. In fact:
+但此刻，它们还没有加载到RUNTIME，所以还未生效：
 
 ``` sql
 Admin> SELECT * FROM mysql_servers;
@@ -260,13 +257,13 @@ Admin> SELECT * FROM mysql_servers;
 3 rows in set (0.00 sec)
 ```
 
-Let's load `mysql_replication_hostgroups` at runtime using the same `LOAD` command for MYSQL SERVERS : in fact `LOAD MYSQL SERVERS TO RUNTIME` processes both `mysql_servers` and `mysql_replication_hostgroups` tables.
+执行`LOAD MYSQL SERVERS TO RUNTIME`将`mysql_replication_hostgroups`中的配置加载到RUNTIME使之生效。
 
 ``` sql
 Admin> LOAD MYSQL SERVERS TO RUNTIME;                                                                                                              Query OK, 0 rows affected (0.00 sec)
 ```
 
-Wait few seconds, and check again the status:
+等待几秒后，再检查状态：
 
 ``` sql
 Admin> SELECT * FROM monitor.mysql_server_read_only_log ORDER BY time_start_us DESC LIMIT 10;                                                         +-----------+-------+------------------+--------------+-----------+-------+
@@ -286,8 +283,9 @@ Admin> SELECT * FROM monitor.mysql_server_read_only_log ORDER BY time_start_us D
 10 rows in set (0.01 sec)
 ```
 
-Allright, ProxySQL is monitoring the `read_only` value for the servers.
-And also created hostgroup2 where it moved servers with `read_only=1` (readers) from hostgroup1 .
+此时，ProxySQL正在监视后端服务器的`read_only`值。此外还创建了hostgroup 2，并将`read_only=1`(表示读节点)的节点从hostgroup 1移动到hostgroup2。
+
+(译注：所以，这里的21891所在MySQL实例是master节点，其它两个是slave节点)
 
 ``` sql
 Admin> SELECT * FROM mysql_servers;
@@ -301,8 +299,7 @@ Admin> SELECT * FROM mysql_servers;
 3 rows in set (0.00 sec)
 ```
 
-
-All looks good. It is time to save the configuration to disk:
+一切都OK后，将这些配置持久化保存到磁盘数据库中。
 
 ``` sql
 Admin> SAVE MYSQL SERVERS TO DISK;
@@ -315,8 +312,7 @@ Query OK, 54 rows affected (0.00 sec)
 
 ## MySQL Users
 
-After we configure the servers in `mysql_servers`, we also need to configure mysql users.
-This is performed using table `mysql_users`:
+配置好`mysql_servers`后，我们可以继续配置mysql users，相关的表是`mysql_users`。  
 
 ``` sql
 Admin> SELECT * FROM mysql_users;
@@ -343,8 +339,7 @@ UNIQUE (username, frontend))
 1 row in set (0.00 sec)
 ```
 
-Table is initially empty.
-Let's start configuring users.
+初始时该表为空表。现在来配置它。
 
 ``` sql
 Admin> INSERT INTO mysql_users(username,password,default_hostgroup) VALUES ('root','',1);
@@ -362,16 +357,14 @@ Admin> SELECT * FROM mysql_users;                                               
 2 rows in set (0.00 sec)
 ```
 
-We left most fields with the default value. The most important fields we configured are :
+这里我们留空了很多字段，它们将使用默认值。该表需要配置的最关键的字段为：  
 * `username`
 * `password`
 * `default_hostgroup`
 
-The meaning of `username` and `password` should be very clear.
-`default_hostgroup` is the hostgroup that will be used to send traffic generated by that specific user if there is no matching query rules for a specific query (more details later on).
+`username` 和 `password`字段的意义很明显。关于`default_hostgroup`字段，它是默认的路由目标主机组，当**该用户**发出的查询语句没有匹配到任何查询规则时，该查询语句将路由到该字段指定的默认组中的节点。
 
-
-Again, load configuration to runtime to make it live, and save it to disk to make it persistent across restart.
+将其加载到RUNTIME并持久化到DISK。
 
 ``` sql
 Admin> LOAD MYSQL USERS TO RUNTIME;
@@ -380,8 +373,8 @@ Query OK, 0 rows affected (0.00 sec)
 Admin> SAVE MYSQL USERS TO DISK;
 Query OK, 0 rows affected (0.01 sec)
 ```
-<a name="p6033"></a>
-We can now try to connect from a different terminal:
+
+现在尝试从另一个终端使用这里创建的用户连接进来：
 
 ```
 vagrant@ubuntu-14:~$ mysql -u msandbox -pmsandbox -h 127.0.0.1 -P6033 -e "SELECT 1"
@@ -400,36 +393,31 @@ Warning: Using a password on the command line interface can be insecure.
 +--------+
 ```
 
-It seems it worked, and not surprisingly the query was sent to the server listening on port 21891, the master, because it is configured on hostgroup1 and is the default for user msandbox.
-
-
+看上去一切OK。毫无疑问，该查询路由给了监听在21891端口的后端节点上，这是master节点，因为用户msanbox的默认组为hostgroup1，hhostgroup1是写组。
 
 ## Functional tests
 
-Now we can try some "benchmark" to verify that ProxySQL is functional.
+现在我们进行一些测试("benchmark")来验证ProxySQL的功能一切正常。
 
-Assuming you already created sysbench table, you can run a load test using:
+假定你已经创建好了测试表，执行以下压力测试语句：
 
 ```
 vagrant@ubuntu-14:~/sysbench/sysbench-0.5/sysbench$ ./sysbench --report-interval=5 --num-threads=4 --num-requests=0 --max-time=20 --test=tests/db/oltp.lua --mysql-user='msandbox' --mysql-password='msandbox' --oltp-table-size=10000 --mysql-host=127.0.0.1 --mysql-port=6033 run
 
-[ output omitted ]
+[ 输出结果省略 ]
 ```
 
-All run correctly through ProxySQL . Does ProxySQL exports metrics about what was running? Yes...
-
-> For older versions of sysbench, `report-interval` should be removed and `--db-ps-mode=disable` added.
+所有的查询都通过ProxySQL进行。ProxySQL会导出这些语句相关的指标吗？Yes...
 
 ```
 sysbench --num-threads=4 --max-requests=0 --max-time=20 --test=tests/db/oltp.lua --mysql-user='msandbox' --mysql-password='msandbox' --oltp-table-size=10000 --mysql-host=127.0.0.1 --mysql-port=6033 --db-ps-mode=disable run
 
-[ output omitted ]
+[ 输出结果省略 ]
 ```
-
 
 ## ProxySQL Statistics
 
-ProxySQL collects a lot of real time statistics in the `stats` schema:
+ProxySQL会收集很多实时的统计数据放到`stats`库中：
 
 ``` sql
 Admin> SHOW SCHEMAS;
@@ -458,7 +446,7 @@ Admin> SHOW TABLES FROM stats;
 7 rows in set (0.00 sec)
 ```
 
-A lot of tables are present the stats schema. We will analyze the all.
+在`stats`中有很多表，我们将一一分析。
 
 #### stats.stats_mysql_connection_pool
 
@@ -475,15 +463,15 @@ Admin> SELECT * FROM stats.stats_mysql_connection_pool;
 4 rows in set (0.00 sec)
 ```
 
-A small parenthesis: currently, when a server is removed (completely removed, or moved away from a hostgroup) , it is internally marked as `OFFLINE_HARD` and not really removed.
-This is why it shows server on port 21892 as `OFFLINE_HARD` for hostgroup1 .
 
-This table returns a lot of information about the traffic sent to each server.
-As expected, all traffic was sent to server on port 21891 , the master.
+一个小插曲：此时如果将一个节点移除掉(完全移除，或从组中移出)，在内不会真的移出，而是将其标记为`OFFLINE_HARD`。这也是为什么上面监听在21892的节点在hostgroup 1中显示为`OFFLINE_HARD`的原因。
+
+该表中记录了大量和发送到每个后端节点相关查询请求的信息。正如预料的结果，所有的查询都发送给了hostgroup 1中监听在21891的节点，它是master节点。
 
 #### stats_mysql_commands_counters
 
-What type of queries were exactly? Table `stats_mysql_commands_counters` anwswers this question:
+那么每种类型的查询精确的统计数据呢？表`stats_mysql_commands_counters`回答了这个问题：
+
 ``` sql
 Admin> SELECT * FROM stats_mysql_commands_counters WHERE Total_cnt;
 +---------+---------------+-----------+-----------+-----------+---------+---------+----------+----------+-----------+-----------+--------+--------+---------+----------+
@@ -499,12 +487,13 @@ Admin> SELECT * FROM stats_mysql_commands_counters WHERE Total_cnt;
 6 rows in set (0.00 sec)
 ```
 
-Table `stats_mysql_commands_counters` returns detailed information about the type of statements executed, and the distribution of execution time!
+表`stats_mysql_commands_counter`返回关于执行的语句类型以及执行时间分布的详细信息!
+
+(译注：从以上结果中可看到，大多数查询是SELECT语句，SELECT的执行时间基本都小于5毫秒，其中100微秒到500微秒的最多(69530个查询在此范围内))
 
 ### stats_mysql_query_digest
 
-Table `stats_mysql_commands_counters` provides very useful information.
-Can we get more details about the query that were executed? Table `stats_mysql_query_digest` helps in this:
+`stats_mysql_commands_counters`表中提供了非常有用的信息。但可以从`stats_mysql_query_digest`表获取关于查询的更多更详细信息。
 
 ``` sql
 Admin> SELECT * FROM stats_mysql_query_digest ORDER BY sum_time DESC;
@@ -529,8 +518,7 @@ Admin> SELECT * FROM stats_mysql_query_digest ORDER BY sum_time DESC;
 14 rows in set (0.00 sec)
 ```
 
-Too much information makes it hard to format it here.
-Let get only important metrics:
+内容太多，不太好进行格式化显示。所以这里之获取其中几个重要的指标：
 
 ``` sql
 Admin> SELECT hostgroup hg, sum_time, count_star, digest_text FROM stats_mysql_query_digest ORDER BY sum_time DESC;
@@ -555,13 +543,13 @@ Admin> SELECT hostgroup hg, sum_time, count_star, digest_text FROM stats_mysql_q
 14 rows in set (0.00 sec)
 ```
 
-All traffic is sent to hostgroup1. Let's assume that now we want to send specific queries to slaves...
-
+上面所有的查询请求都发送给了hostgroup1。现在，我们想要发送一些请求给其它的slaves节点。
 
 ## MySQL Query Rules
 
-Table `mysql_query_rules` has a lot of fields and it is a very powerful vehicle to control the traffic passing through ProxySQL.
-Its table definition is as follows:
+表`mysql_query_rules`中有很多个字段，它们能够非常弹性地控制每个查询请求如何通过ProxySQL进行路由。
+
+该表的定义语句为：
 
 ``` sql
 Admin> SHOW CREATE TABLE mysql_query_rules\G
@@ -588,7 +576,7 @@ apply INT CHECK(apply IN (0,1)) NOT NULL DEFAULT 0)
 1 row in set (0.01 sec)
 ```
 
-We can now configure ProxySQL to send the top 2 queries to slaves, and everything else to the masters
+现在，我们配置将某些语句发送给slave，其它发送给master。
 
 ``` sql
 Admin> INSERT INTO mysql_query_rules (rule_id,active,username,match_digest,destination_hostgroup,apply) VALUES (10,1,'msandbox','^SELECT c FROM sbtest1 WHERE id=\?$',2,1);
@@ -598,16 +586,15 @@ Admin> INSERT INTO mysql_query_rules (rule_id,active,username,match_digest,desti
 Query OK, 1 row affected (0.00 sec)
 ```
 
-Few notes:
-* query rules are processed ordered by `rule_id`
-* only rules that have `active=1` are processed. Because query rules are a very powerful tool and if misconfigured can lead to difficult debugging (we all love regex, right?) , by default active is 0 (`active=0`) . You should double check rules regexes before enabling them!
-* the first rule example uses caret (`^`) and dollar (`$`) : these are special regex characters that mark the beginning and the end of a pattern. In that case it means that `match_digest` or `match_pattern` should completely match the query
-* by contrast of the first rule example, the second rule example doesn't use caret or dollar : the match could be anywhere in the query
-* pay a lot of attention to regex to avoid that some rule matches what it shouldn't !
-* you probably notice that the question mark is escaped. It has a special meaning in regex, so as said, pay really a lot of attention to regex syntax !
-* `apply=1` means that no further rules are checked if there is a match
+一些注意事项：  
+* 查询规则是根据`rule_id`的顺序进行处理的。  
+* 只有`active=1`的查询规则才会被处理。因为查询规则功能太强大了，如果规则配置失误，会很难调试。所以，在多次检查后，就可以将默认的`active=0`改为`active=1`来启用它们。  
+* 第一个示例规则中使用了脱字符`^`和美元符`$`。这些是正则表达式中的元字符，分别表示开头的位置和结尾的位置。此示例的匹配对象是`match_digest`或`match_pattern`。(译注：通常需要通过正则匹配的也就是这两种字段类型)  
+* 请熟练使用正则表达式，以避免出现错误匹配。  
+* 应该注意到了上面将问好"?"进行了转义，它是正则中的一个元字符。所以说，请熟练使用正则表达式。  
+* `apply=1`意味着当该规则匹配成功的话，就立即应用该规则，不再评估后面的规则。
 
-Table `mysql_query_rules` looks like:
+将`mysql_query_rules`表简化输出：
 
 ``` sql
 Admin> SELECT match_digest,destination_hostgroup FROM mysql_query_rules WHERE active=1 AND username='msandbox' ORDER BY rule_id;
@@ -620,28 +607,28 @@ Admin> SELECT match_digest,destination_hostgroup FROM mysql_query_rules WHERE ac
 2 rows in set (0.00 sec)
 ```
 
-For these 2 specific rules, queries will be sent to slaves.
-If no rules match a query, `default_hostgroup` applies (that is 1 for user msandbox).
+能匹配这两个规则的查询语句都会路由给slave。如果语句不能匹配这两个规则，它们将路由到默认的主机组(由`defalut_hostgroup`决定，对于msanbox用户而言，默认的主机组是hostgroup 1)。
 
-Next, let's reset the content of the table `stats_mysql_query_digest` . To achieve this we can simply run any query against `stats_mysql_query_digest_reset` , for example:
+下面，重置`stats_mysql_query_digest`表的内容，可以向`stats_mysql_query_digest_reset`表随便发出一个查询，例如：
 ``` sql
 SELECT * FROM stats_mysql_query_digest_reset LIMIT 1;
 ```
 
-Querying `stats_mysql_query_digest_reset` allows to atomically get the content of the `stats_mysql_query_digest` table , and truncate it!
+查询`stats_mysql_query_digest_reset`表时，会自动从`stats_mysql_query_digest`中临时抓取数据，并truncate。
 
-Now we can load the query rules at runtime : 
+将它们加载到RUNTIME： 
 ``` sql
 Admin> LOAD MYSQL QUERY RULES TO RUNTIME;
 Query OK, 0 rows affected (0.00 sec)
 ```
 
-And finally we re-execute the sysbench load: 
+再次用sysbench进行负载测试：
+
 ```
 vagrant@ubuntu-14:~/sysbench/sysbench-0.5/sysbench$ ./sysbench --report-interval=5 --num-threads=4 --max-requests=0 --max-time=20 --test=tests/db/oltp.lua --mysql-user='msandbox' --mysql-password='msandbox' --oltp-table-size=10000 --mysql-host=127.0.0.1 --mysql-port=6033 run
 ```
 
-And let's verify the content of table `stats_mysql_query_digest` :
+验证一下`stats_mysql_query_digest`表的内容：
 ``` sql
 Admin> SELECT hostgroup hg, sum_time, count_star, digest_text FROM stats_mysql_query_digest ORDER BY sum_time DESC;
 +----+----------+------------+----------------------------------------------------------------------+
@@ -662,8 +649,9 @@ Admin> SELECT hostgroup hg, sum_time, count_star, digest_text FROM stats_mysql_q
 11 rows in set (0.00 sec)
 ```
 
-As expected, the top 2 queries are sent to hostgroup2 (the slaves).
-Table `stats_mysql_query_digest` allows to aggregate results, for example:
+意料之中的是，成功匹配到规则的查询语句路由给了hostgroup 2(它们是slave)。
+
+可以将表`stats_mysql_query_digest`的结果进行聚合。例如：
 
 ``` sql
 Admin> SELECT hostgroup hg, SUM(sum_time), SUM(count_star) FROM stats_mysql_query_digest GROUP BY hostgroup;
@@ -678,9 +666,9 @@ Admin> SELECT hostgroup hg, SUM(sum_time), SUM(count_star) FROM stats_mysql_quer
 
 ## Query Caching
 
-A popular use of ProxySQL is to act as a query cache. By default, queries aren't cached, but it can be enabled setting `cache_ttl` (in milliseconds) in `mysql_query_rules` .
+ProxySQL的一个常用用法是作为查询缓存服务器。默认情况下，查询结果不会进行缓存，但是可以通过设置`mysql_query_rules`表的`cache_ttl`字段(单位毫秒)来启用缓存功能。
 
-Assume we want to also cache for 5 seconds all the queries sent to slaves.
+假设我们想要将发送给slave的查询的结果缓存5秒钟。
 
 ``` sql
 Admin> UPDATE mysql_query_rules set cache_ttl=5000 WHERE active=1 AND destination_hostgroup=2;
@@ -698,13 +686,13 @@ Admin> SELECT 1 FROM stats_mysql_query_digest_reset LIMIT 1; -- we reset the cou
 1 row in set (0.00 sec)
 ```
 
-Now, we can run again the load test:
+我们再次用sysbench进行负载测试：
 
 ```
 vagrant@ubuntu-14:~/sysbench/sysbench-0.5/sysbench$ ./sysbench --report-interval=5 --num-threads=4 --max-requests=0 --max-time=20 --test=tests/db/oltp.lua --mysql-user='msandbox' --mysql-password='msandbox' --oltp-table-size=10000 --mysql-host=127.0.0.1 --mysql-port=6033 run
 ```
 
-We can now verify the content of table `stats_mysql_query_digest` :
+查看表`stats_mysql_query_digest`中的内容：
 ``` sql
 Admin> SELECT hostgroup hg, sum_time, count_star, digest_text FROM stats_mysql_query_digest ORDER BY sum_time DESC;
 +----+----------+------------+----------------------------------------------------------------------+
@@ -727,34 +715,26 @@ Admin> SELECT hostgroup hg, sum_time, count_star, digest_text FROM stats_mysql_q
 13 rows in set (0.00 sec)
 ```
 
+我们可以看到哪些查询语句发送给了hostgroup2，现在：
+* 它们仍然发送给hostgroup2  
+* 如果该查询的结果已经缓存，该查询将不会路由出去，而是直接从缓存中取数据返回，并将hostgroup字段标记为"-1"  
+* 命中缓存的查询的总执行时间`sum_time`值为0(这意味着请求在相同的事件循环中进行处理)  
 
-It is possible to see that what used to be the top 2 queries and being sent to the hostgroup2 , now:
-* they are still sent to hostgroup2
-* if they present in the query cache, they aren’t sent to any hostgroup and marked with a special hostgroup -1
-* tthe total execution time for the queries cached is 0 (this means that the request was served within the same events loop)
-
-Note: currently it is not possible to define the maximum amount of memory used by the query cache, neither is possible to force a selective or complete flush of the query cache.
-Right now, it is possible to control the memory footprint and the life of result set only through `cache_ttl` in `mysql_query_rules` : choose `cache_ttl` wisely until more control over query cache will be available.
-
+注意：当前还无法定义缓存所使用的最大内存空间，也无法强制对查询缓存进行选择性的flush，也无法全部flush。到目前为止，只能通过`mysql_query_rules`表的`cache_ttl`字段来控制缓存结果的缓存时间。所以在对查询缓存能做更多控制之前，请合理选择`cache_ttl`的缓存时间。
 
 ## Query Rewrite
 
+ProxySQL支持多种匹配查询的方式，例如`flagIN`、`username`、`schemaname`。
 
-ProxySQL supports multiple ways to match a query, like `flagIN`, `username`, `schemaname`.
+最常用的查询匹配方式是通过写正则表达式匹配查询语句的文本内容。对于文本内容的匹配，ProxySQL提供了两个不同的字段来实现两种匹配机制：
+- `match_digest`：对查询的digest部分进行正则表达式匹配，digest的字段为`stats_mysql_query_digest.query_digest`。  
+- `match_pattern`：对未修改的语句文本进行正则表达式匹配。
 
-The most common way to match a query is writing a regular expression that matches the text of the query itself.
-To match the text of a query ProxySQL provides 2 mechanisms, using 2 different fields:
-- `match_digest` : it matches the regular expression again the digest of the query, as represented in `stats_mysql_query_digest.query_digest`
-- `match_pattern` : it matches the regular expression again the unmodified text of the query
+为什么要提供两种不同的匹配机制？因为"对查询语句的digest部分做正则匹配的速度"比"对整个查询语句做匹配的速度"要快的多得多(例如，通过`INSERT`语句插入好几MB的数据时)。因此，如果可以不用对查询语句的文本进行匹配，建议使用`match_digest`进行匹配，它的效率要高的多。
 
-Why those different mechanism? The digest of a query can be extremely smaller than the query itself (for example, an `INSERT` statement with several MB of data), thus running a regex against a smaller string is surely faster.
-So, in case you aren't trying to match a specific literal in the query, it is recommended (faster) to use `match_digest` .
+但是，如果你想重写查询语句，就必须对原始查询语句进行匹配(使用`match_pattern`)，因为只有原始语句才需要进行重写。
 
-Although, if you want to rewrite queries, you must match against the original query (using `match_pattern`), because it is the original query that needs to be rewritten.
-
-
-
-An example:
+一个查询重写示例：
 ``` sql
 Admin> INSERT INTO mysql_query_rules (rule_id,active,username,match_pattern,replace_pattern,apply) VALUES (30,1,'msandbox','DISTINCT(.*)ORDER BY c','DISTINCT\1',1);
 Query OK, 1 row affected (0.00 sec)
@@ -775,7 +755,7 @@ Admin> LOAD MYSQL QUERY RULES TO RUNTIME;
 Query OK, 0 rows affected (0.00 sec)
 ```
 
-Let's try this new rules.
+测试下这个新的规则。
 
 ``` sql
 Admin> SELECT 1 FROM stats_mysql_query_digest_reset LIMIT 1;
@@ -807,10 +787,9 @@ Admin> SELECT hostgroup hg, sum_time, count_star, digest_text FROM stats_mysql_q
 13 rows in set (0.00 sec)
 ```
 
+看上去没有正确允许，因为好像没有对查询语句进行重写。
 
-Something looks wrong, as no rewrite seems to have happened.
-This is intentional, so we can now troubleshoot.
-A very useful table for troubleshooting is `stats.stats_mysql_query_rules` :
+我们可以对此进行故障排除(troubleshoot)。在troubleshoot时，表`stats.stats_mysql_query_rules`提供的信息非常有用。
 
 ``` sql
 Admin> SELECT hits, mysql_query_rules.rule_id, match_digest, match_pattern, replace_pattern, cache_ttl, apply FROM mysql_query_rules NATURAL JOIN stats.stats_mysql_query_rules ORDER BY mysql_query_rules.rule_id;
@@ -824,10 +803,11 @@ Admin> SELECT hits, mysql_query_rules.rule_id, match_digest, match_pattern, repl
 3 rows in set (0.01 sec)
 ```
 
-It seems clear something is wrong: rule with `rule_id=30` has 0 hits!
+问题很明显：`rule_id=30`的规则没有被命中。
 
-The problem is that rule with `rule_id=20` also matches queries that would match in `rule_id=30` , although `apply=1` in rule number 20 will prevent to reach rule number 30.
-Let fix this:
+能被`rule_id=30`规则匹配的查询也能被`rule_id=20`的规则匹配，但`rule_id=20`在前面，且它的`apply=1`，使得被`rule_id=20`匹配后不会再做其它的匹配。
+
+所以，将`rule_id=20`的那条规则的`apply`设置为0：
 
 ``` sql
 Admin> UPDATE mysql_query_rules SET apply=0 WHERE rule_id=20;
@@ -844,15 +824,15 @@ Admin> SELECT rule_id, match_digest, match_pattern, replace_pattern, cache_ttl, 
 3 rows in set (0.00 sec)
 ```
 
-Now should work!
-Let's load the rules again:
+现在应该能进行查询重写了。
 
 ``` sql
 Admin> LOAD MYSQL QUERY RULES TO RUNTIME;
 Query OK, 0 rows affected (0.00 sec)
 ```
 
-Note: when running `LOAD MYSQL QUERY RULES TO RUNTIME` not only internal query processing structures are reset, but also the counters in `stats.stats_mysql_query_rules` :
+注意：当运行`LOAD MYSQL QUERY RULES TO RUNTIME`时，不仅会重置内部的查询处理结构，还会重置`stats.stats_mysql_query_rules`中的计数器。
+
 ``` sql
 Admin> SELECT * FROM stats.stats_mysql_query_rules;
 +---------+------+
@@ -865,7 +845,7 @@ Admin> SELECT * FROM stats.stats_mysql_query_rules;
 3 rows in set (0.00 sec)
 ```
 
-Let's try again:
+再次测试：
 
 ``` sql
 Admin> SELECT 1 FROM stats_mysql_query_digest_reset LIMIT 1;
@@ -875,7 +855,7 @@ Admin> SELECT 1 FROM stats_mysql_query_digest_reset LIMIT 1;
 vagrant@ubuntu-14:~/sysbench/sysbench-0.5/sysbench$ ./sysbench --report-interval=5 --num-threads=4 --max-requests=0 --max-time=20 --test=tests/db/oltp.lua --mysql-user='msandbox' --mysql-password='msandbox' --oltp-table-size=10000 --mysql-host=127.0.0.1 --mysql-port=6033 run
 ```
 
-And now we can verify:
+验证一下结果：
 
 ``` sql
 Admin> SELECT hits, mysql_query_rules.rule_id, match_digest, match_pattern, replace_pattern, cache_ttl, apply FROM mysql_query_rules NATURAL JOIN stats.stats_mysql_query_rules ORDER BY mysql_query_rules.rule_id;
@@ -889,9 +869,9 @@ Admin> SELECT hits, mysql_query_rules.rule_id, match_digest, match_pattern, repl
 3 rows in set (0.01 sec)
 ```
 
-There are rewrites, looks good :-)
+显然，查询重写功能已经正常运行。
 
-What about query execution ?
+那么查询执行的情况呢？
 ``` sql
 Admin> SELECT hostgroup hg, sum_time, count_star, digest_text FROM stats_mysql_query_digest ORDER BY sum_time DESC;
 +----+----------+------------+-------------------------------------------------------------+
@@ -914,35 +894,31 @@ Admin> SELECT hostgroup hg, sum_time, count_star, digest_text FROM stats_mysql_q
 13 rows in set (0.00 sec)
 ```
 
-Note:
-Rules with `rule_id=20` and `rule_id=30` can be merged together into a single rule.
-They are separated to describe the importance of `apply` field, and that not only multiple rules can match the same query, but multiple rules can transform and apply settings to the same query.
+注意：`rule_id=20`和`rule_id=30`这两条规则可以合并为一条。这里将它们分开是为了描述"apply"字段的重要性：多个规则可以匹配同一个查询。
 
 
 
+关于查询重写的更多示例。
 
-
-Few more example of query rewrite.
-
-We want to rewrite queries like:
+想要将下面这种查询语句进行重写：
 ``` sql
 SELECT c FROM sbtest1 WHERE id=?
 ```
-into:
+想要重写的结果为：
 ``` sql
 SELECT c FROM sbtest2 WHERE id=?
 ```
-But only for ids between 1000 and 3999 ...
-I know, this makes no sense, it is just to show some potentials, including the ability some complex sharding!!
 
-How this looks in regex? :-)
+但只对`1000 <= id < 3999`的查询进行重写。我知道，这毫无意义，只是为了展示一些本质，包括一些复杂的分片(sharding)功能!
+
+这样的正则表达式如何写？
 
 ``` sql
 Admin> INSERT INTO mysql_query_rules (rule_id,active,username,match_pattern,replace_pattern,apply) VALUES (5,1,'msandbox','^SELECT (c) FROM sbtest(1) WHERE id=(1|2|3)(...)$','SELECT c FROM sbtest2 WHERE id=\3\4',1);
 Query OK, 1 row affected (0.00 sec)
 ```
 
-Note that "c" and "1" (in sbtest1) are selected just to show the syntax
+注意，这里选择"c"和"1"(sbtest1中的1)仅仅只是为了描述语法。
 
 ``` sql
 Admin> SELECT rule_id, match_digest, match_pattern, replace_pattern, cache_ttl, apply FROM mysql_query_rules ORDER BY rule_id;
@@ -957,7 +933,7 @@ Admin> SELECT rule_id, match_digest, match_pattern, replace_pattern, cache_ttl, 
 4 rows in set (0.00 sec)
 ```
 
-Let's try it.
+现在我们试试。
 
 ``` sql
 Admin> SELECT 1 FROM stats_mysql_query_digest_reset LIMIT 1;
@@ -970,8 +946,7 @@ Query OK, 0 rows affected (0.00 sec)
 vagrant@ubuntu-14:~/sysbench/sysbench-0.5/sysbench$ ./sysbench --report-interval=5 --num-threads=4 --max-requests=0 --max-time=20 --test=tests/db/oltp.lua --mysql-user='msandbox' --mysql-password='msandbox' --oltp-table-size=10000 --mysql-host=127.0.0.1 --mysql-port=6033 run
 ```
 
-
-Did it work? Apparently yes :)
+显然它已经正常工作了。
 
 ``` sql
 Admin> SELECT hits, mysql_query_rules.rule_id, match_digest, match_pattern, replace_pattern, cache_ttl, apply FROM mysql_query_rules NATURAL JOIN stats.stats_mysql_query_rules;
@@ -1006,5 +981,3 @@ Admin> SELECT hostgroup hg, sum_time, count_star, digest_text FROM stats_mysql_q
 +----+----------+------------+-------------------------------------------------------------+
 14 rows in set (0.01 sec)
 ```
-
-
