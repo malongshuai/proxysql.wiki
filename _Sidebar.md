@@ -30,7 +30,7 @@
   - [HTTP Web Server](HTTP-Web-Server)
   - [ProxySQL Cluster](ProxySQL-Cluster)
   - [Clickhouse Support](ClickHouse-Support)
-- [ProxySQL的配置(HOWTO)](ProxySQL-Configuration)
+- [一步一步配置ProxySQL(HOWTO)](ProxySQL-Configuration)
 - [ProxySQL读/写分离(HOWTO)](ProxySQL-Read-Write-Split-(HOWTO))
 - [ProxySQL的线程](ProxySQL-Threads)
   - [Watchdog](Watchdog)
