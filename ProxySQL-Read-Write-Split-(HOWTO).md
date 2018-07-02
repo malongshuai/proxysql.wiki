@@ -4,6 +4,8 @@
 
 ## Read/write split using different ports
 
+(配置基于端口的读/写分离)
+
 如果你使用的是类似于HAProxy的代理软件，那么可以将其配置监听在两个不同的端口上：一个端口用于写，一个端口用于读。  
 
 人们经常询问ProxySQL如何实现这样的功能：基于不同端口对不同查询语句进行路由。  
@@ -40,6 +42,8 @@ SAVE MYSQL QUERY RULES TO DISK; # if you want this change to be permanent
 尽管如此，使用ProxySQL的主要优点不在于能够不用修改应用程序。主要的优点在于DBA可以通过这个工具控制发送给后端MySQL节点的流量。DBA都是在半夜进行操作的，因为白天DB服务器的负荷较大，这个时候没有开发人员陪在旁边，想要修改应用程序显然不太可能：但有了ProxySQL，DBA可以不需要开发人员的参与直接控制MySQL请求的路由方式。
 
 ## basic read/write split using regex
+
+(使用正则表达式实现基本的读/写分离)
 
 在这一部分，我将通过一个示例来演示如何通过正则表达式来实现读/写分离。
 
@@ -95,7 +99,6 @@ SAVE MYSQL QUERY RULES TO DISK; # 如果想将配置持久化到磁盘，执行�
 (从`stats_mysql_query_digest`表中找出开销较大的查询语句)
 
 这里给出了几个示例，用来解释如何找出哪些应该路由给读组的潜在查询。
-
 
 由于ProxySQL将所有的统计数据和指标都导出到了各种表中，因此可以根据这些表创建复杂的查询来收集想要的信息。
 
