@@ -274,8 +274,8 @@ Create Table: CREATE TABLE mysql_query_rules (
 * `schemaname` - schema筛选，当设置为非NULL值时，只有当连接使用`schemaname`作为默认schema时，该连接发出的查询才会被匹配。(在MariaDB/MySQL中，schemaname等价于databasename)。  
 * `flagIN`, `flagOUT`, `apply` - 这些字段允许我们创建"链式规则"(chains of rules)，一个规则接一个规则。An input flag value is set to 0, and only rules with flagIN=0 are considered at the beginning. When a matching rule is found for a specific query, flagOUT is evaluated and if NOT NULL the query will be flagged with the specified flag in flagOUT. If flagOUT differs from flagIN , the query will exit the current chain and enters a new chain of rules having flagIN as the new input flag. If flagOUT matches flagIN, the query will be re-evaluate again against the first rule with said flagIN. This happens until there are no more matching rules, or apply is set to 1 (which means this is the last rule to be applied)
 * `client_addr` - 通过源地址进行匹配。  
-* `proxy_addr` - match incoming traffic on a specific local IP
-* `proxy_port` - match incoming traffic on a specific local port
+* `proxy_addr` - 当流入的查询是在本地某地址上时，将匹配。  
+* `proxy_port` - 当流入的查询是在本地某端口上时，将匹配。  
 * `digest` - 通过digest进行匹配，digest的值在`stats_mysql_query_digest.digest`中。  
 * `match_digest` - 通过正则表达式匹配digest。见[mysql-query_processor_regex](Global-variables#mysql-query_processor_regex)。  
 * `match_pattern` - 通过正则表达式匹配查询语句的文本内容。见[mysql-query_processor_regex](Global-variables#mysql-query_processor_regex)。  
