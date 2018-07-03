@@ -291,7 +291,7 @@ Create Table: CREATE TABLE mysql_query_rules (
 * `mirror_flagOUT` 和 `mirror_hostgroup` - [mirroring](https://github.com/malongshuai/proxysql/wiki/Mirroring)相关的设置。  
 * `error_msg` - 查询将被阻塞，然后向客户端返回`error_msg`指定的信息。  
 * `sticky_conn` - 当前还未实现该功能。  
-* `multiplex` - If 0, multiplex will be disabled. If 1, multiplex could be re-enabled if there are is not any other conditions preventing this (like user variables or transactions). If 2, multiplexing is not disabled for just the current query. See [wiki](./Multiplexing#ad-hoc-enabledisable-of-multiplexing) Default is `NULL`, thus not modifying multiplexing policies
+* `multiplex` - 如果设置为0，将禁用multiplexing。如果设置为1，则启用或重新启用multiplexing，除非有其它条件(如用户变量或事务)阻止启用。如果设置为2，则只对当前查询不禁用multiplexing。默认值为`NULL`，表示不会修改multiplexing的策略。详细内容见[wiki](https://github.com/malongshuai/proxysql/wiki/Multiplexing)。  
 * `log` - 查询将记录日志。  
 * `apply` - 当设置为1后，当匹配到该规则后，将立即应用该规则，不会再评估其它的规则(注意：应用之后，将不会评估`mysql_query_rules_fast_routing`中的规则)。  
 * `comment` - 注释说明字段，例如描述规则的意义。  
