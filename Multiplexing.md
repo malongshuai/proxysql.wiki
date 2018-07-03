@@ -1,21 +1,24 @@
 ## Conditions where multiplexing is disabled
 
-* active transaction
+(什么情况下要禁用多路复用multiplexing)
 
-When a transaction is active in a connection, multiplexing is disabled until the transaction commits or rollbacks.
+* 激活事务时
 
-* table(s) locked
+当某连接中激活了一个事务，则在该事务提交或回滚之前，multiplexing将一直被禁用。  
 
-If `LOCK TABLE`, `LOCK TABLES` or `FLUSH TABLES WITH READ LOCK` is executed, multiplexing is disabled until `UNLOCK TABLES` is executed.
+* 表被锁
 
-* use of `GET_LOCK()`
+当执行了`LOCK TABLE`, `LOCK TABLES` 或 `FLUSH TABLES WITH READ LOCK` 时，将一直禁用multiplexing，直到执行`UNLOCK TABLES`。
 
-If `GET_LOCK()` is executed, multiplexing is disabled and is never enabled again.
+* 使用`GET_LOCK()`时
 
-* use of specific session/user variables
+如果执行了`GET_LOCK()`，将一直禁用multiplexing，且永不再次启用。
 
-All queries that have `@` in their query_digest will disable multiplexing, and it will never be enabled again.  
-Similarly happen if these commands are executed:
+* 使用某些特定的会话/用户(session/user)变量
+
+所有查询的`query_digest`部分包含了`@`的都将禁用multiplexing，且永不再次启用。
+
+下面的命令是类似的情况，都会禁用multiplexing且不再次启用：  
 - `SET SQL_SAFE_UPDATES=?,SQL_SELECT_LIMIT=?,MAX_JOIN_SIZE=?` (`mysql --safe-updates`)  
 - `SET FOREIGN_KEY_CHECKS`
 - `SET UNIQUE_CHECKS`
@@ -23,61 +26,59 @@ Similarly happen if these commands are executed:
 - `SET AUTO_INCREMENT_OFFSET` (v 1.4.4+)
 - `SET GROUP_CONCAT_MAX_LEN` (v 1.4.4+)
 
-There are 2 exceptions hardcoded that do not disable multiplexing:
+但下面两个语句是例外，因为它们被硬编码为不禁用multiplexing：  
 - `SELECT @@tx_isolation`
 - `SELECT @@version`
 
-These exceptions are hardcooded because many applications run these in every connection.
+之所以要硬编码这两个例外，是因为很多应用程序在每个连接中都会执行这两个语句。
 
-* use of `SQL_CALC_FOUND_ROWS`
+* 使用`SQL_CALC_FOUND_ROWS`
 
-If a query contains `SQL_CALC_FOUND_ROWS`, multiplexing is disabled and is never enabled again on the connection.
+如果查询语句中包含了`SQL_CALC_FOUND_ROWS`，那么该连接上将禁用multiplexing且不再启用。
 
-* Temporary tables
+* 临时表
 
-If `CREATE TEMPORARY TABLE` is executed, multiplexing is disabled and is never enabled again on the connection.
+如果执行了`CREATE TEMPORARY TABLE`，那么该连接上将禁用multiplexing且不再启用。
 
-* use of `PREPARE`
+* 使用`PREPARE`
 
-If `PREPARE` is executed (creation of prepared statements using the TEXT protocol and not the BINARY protocol), multiplexing is disabled and is never enabled again.
+如果执行`PREPARE`语句(该语句使用文本协议准备好语句，而不是二进制协议)，将禁用multiplexing且不再启用。
 
-* `SQL_LOG_BIN` sets to 0
+* `SQL_LOG_BIN`设置为0时，即禁用binlog
 
-If `SQL_LOG_BIN` is set to 0, multiplexing is disabled until `SQL_LOG_BIN` is set back to 1.
+如果`SQL_LOG_BIN`设置为0，则multiplexing将被禁用直到`SQL_LOG_BIN`开启。
 
 ### Not handled session variables
 
-Most of the session variables are not handled automatically.  
-For example, if a client issues `SET TX_ISOLATION=?` , multiplexing is NOT disabled.  
-This is a bug if you have clients that use different `tx_isolation`, while it is a feature if all the clients specify the same `tx_isolation` that is also the default (this is the common case, in my experience).  
+大多数会话变量都不会自动进行处理。  
+例如，如果客户端发出了`SET TX_ISOLATION=?`，将不会禁用multiplexing。  
+当有不同客户端使用了不同的`tx_isolation`时，这将是一个bug，但一般所有客户端都使用默认的`tx_isolation`(绝大多数情况都如此)。
 
 ### Ad-hoc enable/disable of multiplexing
 
-`mysql_query_rules`.`multiplexing` allows to enable or disable multiplexing based on matching criteria.  
-The field currently accepts these values:
-- 0 : disable multiplex
-- 1 : enable multiplex
-- 2 : do not disable multiplex for this specific query containing `@` 
+`mysql_query_rules.multiplexing`允许基于匹配标准来启用/禁用multiplexing。当前该字段可接受的值有：  
+- 0 : 禁用multiplexing  
+- 1 : 启用multiplexing  
+- 2 : 对于包含了`@`的查询语句不禁用multiplexing(默认包含了`@`的语句会禁用multiplexing)   
 
-For example, in your application is using `SET SQL_SELECT_LIMIT` , you can create these 2 rules:
+例如，如果你的应用程序中使用了`SET SQL_SELECT_LIMIT`，你可以创建下面两条规则来启用multiplexing：
 ```
 INSERT INTO mysql_query_rules (active,match_digest,multiplex) VALUES
 ('1','^SET SQL_SELECT_LIMIT=?',0), (1,'^SET SQL_SELECT_LIMIT=DEFAULT,1);
 ```
 
-If your application is sending something like `SELECT @@max_allowed_packet` and you want to prevent multiplexing to be disabled because of this, you can create the following rule:
+如果你的应用程序中使用了类似于`SELECT @@max_allowed_packet`的语句，为了避免默认情况下这样的语句禁用multiplexing，可以创建如下规则：
 ```
 INSERT INTO mysql_query_rules (active,match_digest,multiplex) VALUES
 ('1','^SELECT @@max_allowed_packet',2);
 ```
-... and maybe even cache it:
+... 还可以将此进行缓存：
 ```
 INSERT INTO mysql_query_rules (active,match_digest,multiplex,cache_ttl) VALUES
 ('1','^SELECT @@max_allowed_packet',2,60000);
 ```
 
-
-If your application is trying to set a variable that will lead to disable multiplexing, and you think that it can be filtered, you can create a filter that returns OK without executing the query:
+如果你的应用程序尝试要设置一个变量，而这可能会禁用multiplexing，如果这个设置语句能够写规则来匹配，可以创建一个筛选条件返回OK而无需去执行查询，这样就不会修改multiplexing当前的策略：
 ```
 INSERT INTO mysql_query_rules (active,match_digest,OK_msg) VALUES
 ('1','^SET @@wait_timeout = ?','');
