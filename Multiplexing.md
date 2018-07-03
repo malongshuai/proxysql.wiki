@@ -1,6 +1,6 @@
 ## Conditions where multiplexing is disabled
 
-(什么情况下要禁用多路复用multiplexing)
+(什么情况下会禁用多路复用multiplexing)
 
 * 激活事务时
 
