@@ -1,35 +1,33 @@
 ## Preface
 
-Historically, there are 2 ways of using caching in a MySQL environment:
+(前言：)
 
- - enable MySQL Query Cache : embedded in MySQL server itself, no external dependencies. Although it is a bottleneck for any write intensive workload because cache entries are invalidated when the relevant table receives a write.
- - use external caching : allows a lot of flexibility, but also requires a lot of application changes and logic, because the application must connect to both the database and the caching system, and be responsible for keeping it updated
+一直一来，有两种方式对MySQL的结果进行缓存：  
+ - 启用MySQL Query Cache：它是内置在MySQL Server自身的，没有额外的依赖性。但在某些对写操作比较敏感、要求较高的环境下，它可能会出现瓶颈，因为缓存数据可能是过期无效数据。  
+ - 使用外部缓存：使用外部缓存的方式很多，弹性也很大。但使用外部缓存的同时，应用程序可能需要做很多修改，以及很多逻辑上的修改，因为应用程序必须同时连接到缓存系统和数据库系统，同时还要负责更新缓存数据。(译注：换句话说，使用外部缓存系统，需要考虑缓存策略，包括一致性、实时性等。任何时候，分布式缓存系统都是非常复杂的，要做多方面的权衡和折中)
 
-Although external caching is very efficient, it requires development efforts and DBAs have no control over data flow.
+但是外部缓存非常难，它要求开发人员不断努力克服各种可能情况，而且使用外部缓存的话，DBA会失去对MySQL流量的流程控制。
 
 ## Caching on the wire
 
-ProxySQL introduced a new paradigm to query caching. According to configuration (details below) resultsets are cached on the wire, while queries are executed and the resultset is returned to the application.
-If the application will re-execute the same query, the resultset will be returned by the embedded Query Cache.
+ProxySQL为查询缓存引入了一种新的模式。根据配置(详见下文)，结果集将缓存在wire上，当执行查询时，首先将结果集缓存，并将结果返回给应用程序。如果再次执行相同的查询，将直接取出缓存数据返回给应用程序。
 
-It is a quite common scenario to identify database load caused by not-optimal SELECT statements that generate a resultset that should be cached for few seconds.
-To implement a code change can be a long process (developers should write new code, build it, testing in staging, then deploy on production), and this is often not a suitable option during an emergency.
-As the configuration of the database proxy layer (ProxySQL in this case) falls under the responsibility of DBAs, to enable caching DBAs won't require developers to make changes to the application.  
-Therefore this is a feature that empowers the DBAs.
-
+一个非常常见的场景，识别出那些引起数据库负载加重的非最优化`SELECT`语句，这些非最优化查询的结果应当被缓存个几秒钟。如果通过修改代码来实现，这一般需要较长时间(编码、构建、测试、部署)，在很多紧急场景下这很不适合。但由于ProxySQL的配置可完全由DBA控制，这时要启用缓存功能就无需开发人员对应用程序进行修改。这相当于将缓存控制授权给了DBA。
 
 # Define traffic that needs to be cached
 
-To define what traffic need to be cached we need to define [query rules](./admin_tables.md#mysql_query_rules) that 
-match incoming traffic, and define a cache_ttl for it.
+(定义需要缓存的查询)
 
-As described in the [documentation](./admin_tables.md#mysql_query_rules), there are many ways to define matches for incoming traffic.
-All we need to do to cache a resultset is to define matching criteria and timeout.
+要定义哪些查询的结果需要缓存，需要通过定义[查询规则](https://github.com/malongshuai/proxysql/wiki/Main-(runtime)#mysql_query_rules) 来匹配想要缓存的查询，然后在该匹配规则上设置`cache_ttl`字段即可。
+
+在[查询规则](https://github.com/malongshuai/proxysql/wiki/Main-(runtime)#mysql_query_rules) 中，有很多种匹配查询的方式。对于我们需要的缓存功能而言，需要定义的是匹配标准和缓存时长。
 
 ### Caching example
 
-The best way to illustrate how to configure caching is with an example.  
-Assume we run sysbench against proxysql, with a very small table:
+(缓存示例)
+
+要解释如何去配置缓存功能，最好的方式就是通过示例来说明。  
+假设我们使用sysbench操作ProxySQL的一张很小的表：
 ```sh
 $ sysbench --num-threads=16 --max-requests=0 --max-time=60 --test=oltp \
 --mysql-user=msandbox --mysql-password=msandbox --mysql-db=sbtest --mysql-host=127.0.0.1 --mysql-port=6033 \
@@ -37,12 +35,12 @@ $ sysbench --num-threads=16 --max-requests=0 --max-time=60 --test=oltp \
 --oltp-point-selects=100 --oltp-simple-ranges=1 --oltp-sum-ranges=1 --oltp-order-ranges=1 \
 --oltp-distinct-ranges=1 run
 ```
-And result is:
+结果为：
 ```sh
     read/write requests:                 380952 (6341.71 per sec.)
 ```
 
-In ProxySQL we can see the follow results:
+在ProxySQL管理接口上，我们可以查看`stats_mysql_query_digest`表的结果：
 ```sql
 Admin> SELECT count_star,sum_time,hostgroup,digest,digest_text FROM stats_mysql_query_digest_reset ORDER BY sum_time DESC;
 +------------+-----------+-----------+--------------------+-------------------------------------------------------------------+
@@ -58,8 +56,9 @@ Admin> SELECT count_star,sum_time,hostgroup,digest,digest_text FROM stats_mysql_
 6 rows in set (0.00 sec)
 ```
 
-With no doubt, most of the execution time comes from a single type of `SELECT`, executed many time.
-Let's cache it creating a matching rule. In this example we will use `digest` as a matching criteria, and a `cache_ttl` of 2000ms.
+毋庸置疑，绝大多数的执行时间都花在上面第一个`SELECT`语句上。
+
+现在我们想要将这个语句的结果进行缓存，首先需要创建一个匹配规则。这里我们使用`digest`作为匹配标准，并设置缓存时长`cache_ttl`为2000毫秒。
 
 ```sql
 Admin> INSERT INTO mysql_query_rules (rule_id,active,digest,cache_ttl,apply)
@@ -72,7 +71,7 @@ Query OK, 0 rows affected (0.00 sec)
 Query OK, 0 rows affected (0.01 sec)
 ```
 
-Let's rerun the testing benchmark:
+然后再测试：
 ```sh
 $ sysbench --num-threads=16 --max-requests=0 --max-time=60 --test=oltp \
 --mysql-user=msandbox --mysql-password=msandbox --mysql-db=sbtest --mysql-host=127.0.0.1 --mysql-port=6033 \
@@ -80,14 +79,14 @@ $ sysbench --num-threads=16 --max-requests=0 --max-time=60 --test=oltp \
 --oltp-point-selects=100 --oltp-simple-ranges=1 --oltp-sum-ranges=1 --oltp-order-ranges=1 \
 --oltp-distinct-ranges=1 run
 ```
-And result is:
+结果为：
 ```sh
     read/write requests:                 1613248 (26873.58 per sec.)
 ```
 
-We can immediately see that the throughtput has increased drastically, as some queries were cached by ProxySQL.
+不难看出这里的吞吐量已显著增加，因为有些查询的结果被缓存在ProxySQL上。
 
-In ProxySQL we can see the follow results `from stats_mysql_query_digest`:
+在ProxySQL的管理接口上，再去查看`stats_mysql_query_digest`表：
 ```sql
 Admin> SELECT count_star,sum_time,hostgroup,digest,digest_text FROM stats_mysql_query_digest ORDER BY sum_time DESC;
 +------------+-----------+-----------+--------------------+-------------------------------------------------------------------+
@@ -108,14 +107,13 @@ Admin> SELECT count_star,sum_time,hostgroup,digest,digest_text FROM stats_mysql_
 11 rows in set (0.00 sec)
 ```
 
-Note: queries with `hostgroup=-1` represent traffic served directly from the query cache, without hitting any backend.
-
+注意：`hostgroup=-1`的规则代表命中了缓存，从缓存中取出数据返回给应用程序，没有将查询路由给后端主机组。
 
 ## Metrics
 
-Some of the metrics currently avaiable are the ones reported in `stats_mysql_query_digest` with `hostgroup=-1`, like in the example below.
+(缓存指标)
 
-Other metrics related to Query Cache are available through the stats table `stats_mysql_global` :
+当前除了`stats_mysql_query_digest`中的`hostgroup=-1`，在`stats_mysql_global`中还有一些其它查询缓存指标。
 ```sql
 Admin> SELECT * FROM stats_mysql_global WHERE Variable_Name LIKE 'Query_Cache%';
 +--------------------------+----------------+
@@ -133,19 +131,21 @@ Admin> SELECT * FROM stats_mysql_global WHERE Variable_Name LIKE 'Query_Cache%';
 8 rows in set (0.00 sec)
 ```
 
-They represent:
-* `Query_Cache_Memory_bytes` : total size of the resultset stored in the Query Cache. This doesn't include metadata;
-* `Query_Cache_count_GET` : total number of GET requests executed against the Query Cache;
-* `Query_Cache_count_GET_OK` : total number of _successful_ GET requests executed against the Query Cache: resultset was present and not expired;
-* `Query_Cache_count_SET` : total number of resultset inserted into Query Cache;
-* `Query_Cache_bytes_IN` : amount of data written into the Query Cache;
-* `Query_Cache_bytes_OUT` : amount of data read from the Query Cache;
-* `Query_Cache_Purged` : number of entries purged;
-* `Query_Cache_Entries` : number of entries currently in the Query Cache.
+各变量的意义如下：  
+* `Query_Cache_Memory_bytes`：查询结果集已成功缓存在内存中的总大小，不包含那些元数据；  
+* `Query_Cache_count_GET`：从查询缓存中取数据的请求总次数(GET requests)；  
+* `Query_Cache_count_GET_OK`：成功从缓存中GET到缓存的请求总次数(即命中缓存且缓存未过期)；  
+* `Query_Cache_count_SET`：缓存到查询缓存中的结果集总数(译注：即有多少各查询的结果集进行了缓存)；  
+* `Query_Cache_bytes_IN`：写入到查询缓存的总数据量；  
+* `Query_Cache_bytes_OUT`：从查询缓存中取出的总数据量；  
+* `Query_Cache_Purged`：从缓存中移除(purged)的缓存结果集(缓存记录)数量；  
+* `Query_Cache_Entries`：当前查询缓存中还有多少个缓存记录。  
 
 ## Query Cache tuning
 
-At the moment, it is only possible to tune the total amount of memory used by the Query Cache, using the variable `mysql-query_cache_size_MB` :
+(查询缓存调优)
+
+目前，只能对查询缓存所占用的总内存大小进行调优，相关的变量为`mysql_query_cache_size_MB`：
 ```sql
 mysql> SHOW VARIABLES LIKE 'mysql-query_cache%';
 +---------------------------+-------+
@@ -155,9 +155,9 @@ mysql> SHOW VARIABLES LIKE 'mysql-query_cache%';
 +---------------------------+-------+
 ```
 
-**Important note:** the current implementation of `mysql-query_cache_size_MB` *doesn't impose a hard limit* . Instead, it is used as an argument by the purging thread.
+**注意事项：**当前`mysql_query_cache_size_MB`不会对缓存占用空间大小进行硬限制，它只是purge线程的一个参数。
 
-To change the total amount of memory used by the Query Cache, it is possible to use commands like the follows:
+修改该变量后，将其加载到RUNTIME使其生效：
 ```sql
 mysql> SET mysql-query_cache_size_MB=128; LOAD MYSQL VARIABLES TO RUNTIME;
 Query OK, 1 row affected (0.00 sec)
@@ -165,48 +165,69 @@ Query OK, 1 row affected (0.00 sec)
 Query OK, 0 rows affected (0.00 sec)
 ```
 
-A variable not strictly related to Query Cache but that influence its behavior is `mysql-threshold_resultset_size`.  
-`mysql-threshold_resultset_size` defines the maximum resultset size that ProxySQL will buffer before starting sending it to the client.  
-Setting this variable too low will prevent the retry of queries failed while retrieving the resultset from the backend.  
-Setting this variable too high will potentially increase memory footprint, as ProxySQL will try to buffer more data.  
-Because `mysql-threshold_resultset_size` defines the maximum resultset size that can be buffered, it also defines the maximum resultset size that can be stored in Query Cache.
+有一个变量`mysql-threshold_resultset_size`，它定义了ProxySQL将结果集发送给客户端之前能buffer的最大数据量。它和查询缓存(query cache)没有直接的关联关系，但它会影响查询缓存的行为：  
+- 如果该变量设置的太小，将在从后端检索结果集失败时阻止重试查询。  
+- 如果该变量设置的太大，将可能增加内存占用，因为ProxySQL将可能会buffer更多数据。  
+
+由于`mysql-threshold_resultset_size`定义了允许buffer的最大结果集数据量，它同样也定义了放入到查询缓存中的最大结果集数据量。
+
+(译注：  
+1. 注意这里的buffer和query cache。这里的buffer是操作系统以及TCP协议栈在发送数据前使用的buffer，数据发送出去后里面就空了。而query cache是ProxySQL专门划分出用来缓存结果集的一片内存空间，从中GET缓存数据后不会消失，而是在过期后等待purge线程进行移除；  
+2. 变量`mysql-threshold_resultset_size`定义的是发送结果集出去之前单个结果集的最大数据量。也就是说，如果这个查询返回的结果太大，它会从后端不断接收(即recv())数据填充到recv buffer中，直到buffer达到了这个阈值，然后会发送给客户端，再recv一段数据，达到阈值后又发送出去，直到所有查询结果都接收完。所以，这个变量变相地影响了存储到query cache中关于该查询结果集的缓存数据量，如果这个查询需要多次接收后端结果，那么这个查询的缓存记录将不断重复，根据ProxySQL的缓存机制，key相同的缓存记录会被移到purge队列中等待清除。换句话说，除了第一部分数据被缓存，其它的数据都没有被缓存，所以该结果的缓存数据不完整(个人理解，如错误，请指出)。
+)
 
 ## Implementation details
 
-Every element in the Query Cache has several metadata associated with it:
-* `key` : uniquely identify a Query Cache entry: it is a hash derived from username, schemaname and query itself. Combining these, it ensures that users access only their resultsets and for the correct schema;
-* `value` : the resultset;
-* `length` : length of the resultset;
-* `expire_ms` : defines when the entry will expire;
-* `access_ms` : records the last time an entry was accessed;
-* `ref_count` : a reference count to identify resultset currently in use.
+(实现细节)
+
+查询缓存的每个记录都有以下几个元数据进行关联：  
+* `key`：唯一标识每个查询缓存记录的id，它是一个根据username、schemaname和查询语句本身进行hash的结果。将它们结合起来做hash运算，可以保证用户只会访问到它自己的、指定schema的结果集。  
+* `value`：代表的是实际被缓存的结果集。  
+* `length`：缓存结果集的长度。   
+* `expire_ms`：定义缓存结果集还有多久就过期。  
+* `access_ms`：记录最后一次访问该缓存结果集的时间。  
+* `ref_count`：当前正被使用该缓存结果集的数量计数器。
 
 ##### GET calls
-Every time a `GET` call succeeds, to improve performance, the copy of the data is performed after increasing a reference pointer and releasing any lock. Then the copy is completed, the ref_count is decreased. This ensures that entries are not deleted from the Query Cache while still in use.
-When a `GET` call finds an entry that is expired, the entry will be moved to a purging queue.
+
+(GET调用)
+
+每当成功发起`GET`调用后，为了提高性能，都会在增加一个引用指针、释放锁之后再去拷贝缓存结果集。当拷贝完成后，引用计数器(`ref_count`)减一。这可用保证当缓存记录正被使用时不会被删除。
+
+当`GET`调用发现缓存记录已过期，会将它移入到purge队列中等待purge线程的清理。
 
 ##### SET calls
-A `SET` call never fails. If `mysql-query_cache_size_MB` is reached, the `SET` call will not fails.  
-If there is an entry with the same key, it is moved into the purging queue.
+
+(SET调用)
+
+`SET`调用永远不会失败，即使已经缓存的数据量达到了`mysql_query_cache_size_MB`。如果缓存记录的key相同，新的缓存将移到purge队列中。(个人疑问：是新的那部分被移走还是已缓存的那部分被移走)
 
 ## Purging thread
 
-The purging of entries in the Query Cache is performed by a Purging thread.  
-This ensure that any maintenance of the Query Cache is not performed by the MySQL Thread accessing it, but by a background thread, thus improving performance.  
-This is the reason why `SET` calls never fails even if `mysql-query_cache_size_MB` is reached: it is not responsibility of the MySQL Thread accessing the Query Cache to free some space; instead Purging thread will take care of it.  
+(purge线程)
 
-Purging thread is not only responsible for purging entries from the purging queue. It is also responsible for peridiocally scanning the whole Query Cache looking for expired entries.  
-As an optimization, Purging thread doesn't perform any purging if the current memory usage is less than 3% of `mysql-query_cache_size_MB` .
+purge线程用来移除查询缓存中的记录。有了后台的purge线程，就不需要ProxySQL的MySQL线程来维护查询缓存，所以提高了性能。  
+
+这也是为什么即使已缓存数据量已达到了`mysql-query_cache_size_MB`的阈值，`SET`调用也永不失败的原因：这不是MySQL线程的工作，而是purge线程需要考虑的问题。
+
+purge线程不仅负责清除purge队列中的缓存记录，还负责定期扫描查询缓存，以找出过期记录。  
+
+处于优化的原因，如果当前已缓存的数据量低于`mysql_query_cache_size_MB`的3%，pruge线程将不执行任何清除动作。
 
 ### Limitations
 
+(局限性)
+
+目前查询缓存有一些局限性，有些很容易实现，有些则不太容易实现。无法定义优先级列表：优先级只能基于用户请求进行定义。
+
+(译注：以下是原文：
 There are currently multiple known limitations in Query Cache.  
 Some are simple to implement, other less.  
-There is not a defined priority list: and priorites will be defined based on user requests.
+There is not a defined priority list: and priorites will be defined based on user requests.)
 
-Current known limitations:
-* it is not possible to define query cache invalidation other than by cache_ttl;
-* there is no command to immediately purge the whole content of the query cache
-* `mysql-query_cache_size_MB` is not stricly enforced, but only used a metrics to trigger automatic purging of expired entries;
-* although `access_ms` is recorded, it is not used as a metric to expire unused metric when `mysql-query_cache_size_MB` is achieved;
-* Query Cache does not support Prepared Statements.
+当前已知的局限性：  
+* 当前只能通过`cache_ttl`定义缓存记录是否有效。  
+* 没有任何命令可用一次性清空整个查询缓存空间。  
+* `mysql-query_cache_size_MB`没有实现硬限制功能，仅仅只是触发purge线程清里那些已过期的缓存记录。  
+* 尽管记录了`access_ms`，但当已缓存量达到`mysql-query_cache_size_MB`时不会作为过期指标(译注：可能想要实现的目的是，根据LRU算法清除那些最近没使用的缓存记录)。  
+* Prepared语句不会进行缓存。
