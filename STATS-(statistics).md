@@ -207,8 +207,7 @@ mysql> select * from stats_mysql_query_digest order by count_star desc limit 2;
 * hostgroup - 查询将要路由到的目标主机组。如果值为`-1`，则表示命中了查询缓存，直接从缓存取数据返回给客户端。  
 * schemaname - 当前正在执行的查询所在的schema名称。  
 * username - MySQL客户端连接到ProxySQL使用的用户名。  
-* digest - 一个十六进制的hash值，唯一地代表并替换查询中的参数部分(译注：从上面示例结果中可以看到，`0x...`代表的是`id=?`的`?`部分)。  
-* digest_text - 实际执行的参数被替换为"?"的查询语句(译注：见上面示例)。  
+* digest - 一个十六进制的hash值，唯一地代表除了参数部分的查询语句(译注：从上面示例结果中可以看到，`0x...`代表的是除了`id=?`中`?`部分的语句，这样一来，对digest匹配就表示对这类语句进行精确匹配)。    
 * count_star - 该查询(参数相同、值不同)总共被执行的次数。  
 * first_seen - unix格式的timestamp时间戳，表示该查询首次被ProxySQL路由出去的时间点。  
 * last_seen - unix格式的timestamp时间戳，到目前为止，上一次该查询被ProxySQL路由出去的时间点。  
