@@ -34,6 +34,8 @@
 - [查询缓存](Query-Cache)
 - [Monitor模块](Monitor-Module)
 - [设计目标](Design-Goals)
+- [FAQ](FAQ)
+  - [More FAQ](Frequently-Asked-Questions)
 ------------
 - **以下是无关紧要或正处于测试中的内容，不翻译**
 - [SSL configuration](SSL-Support)(不翻译)
@@ -44,5 +46,3 @@
 - [探测内存泄漏](Memory-leak-detection)(不翻译)
 - [错误代码](Error-codes)(不翻译)
 - [程序包制作](Packaging)(不翻译)
-- [FAQ](FAQ)
-  - [More FAQ](Frequently-Asked-Questions)
