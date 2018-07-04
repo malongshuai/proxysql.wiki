@@ -1,125 +1,135 @@
 Monitor Module
 ==============
 
-This section focus on Monitor v1.2.1, as it introduces multiple improvements compared to v1.2.0
+本文内容主要介绍1.2.1版本之后的Monitor模块，因为相比1.2.0版本，1.2.1版修改了不少地方。
 
-Variables removed as unused or deprecated:
-* mysql-monitor_query_variables
-* mysql-monitor_query_status
-* mysql-monitor_timer_cached
+不再使用或已废弃的变量：  
+- mysql-monitor_query_variables
+- mysql-monitor_query_status
+- mysql-monitor_timer_cached
 
-Variables currently not in use:
-* mysql-monitor_query_interval
-* mysql-monitor_query_timeout
+已不再使用的变量：  
+- mysql-monitor_query_interval
+- mysql-monitor_query_timeout
 
 Overview
 --------
-The Monitor Module is responsible for a series of check against the backends.
-It currently supports 4 types of checks:
-* **connect** : it connects to all the backends, and success/failure is logged in table `mysql_server_connect_log`;
-* **ping** : it pings to all the backends, and success/failure is logged in table `mysql_server_ping_log` . In case of `mysql-monitor_ping_max_failures` missed heartbeat, sends a signal to MySQL_Hostgroups_Manager to kill all connections;
-* **replication lag** : it checks `Seconds_Behind_Master` to all backends configured with `max_replication_lag` greater than 0, and check is logged in table `mysql_server_replication_lag_log`. If `Seconds_Behind_Master` > `max_replication_lag` the server is shunned until `Seconds_Behind_Master` < `max_replication_lag` ;
-* **read only** : it checks `read_only` for all hosts in the hostgroups in table `mysql_replication_hostgroups`, and check is logged in table `mysql_server_read_only_log` . If `read_only=1` the host is copied/moved to the `reader_hostgroup`, while if `read_only=0` the host is copied/moved to the `writer_hostgroup` .
+
+Monitor模块用于定期检查后端的各项指标。当前支持4种类型的指标检查：  
+- **connect**：连接到各后端是否成功，成功/失败的连接将记录到表`mysql_server_connect_log`中。  
+- **ping**：向所有后端发起ping检查，ping成功/失败的情况将记录到表`mysql_server_ping_log`中。当ping某后端的失败次数达到了`mysql-monitor_ping_max_failures`时表示失去心跳，将发送一个信号给MySQL的主机组管理器来杀掉和该后端节点的所有连接。  
+- **replication lag**：对所有配置了`max_replication_lag`的后端slave节点都检查复制延迟，通过`Seconds_Behind_Master`进行判断slave和master之间的延迟程度，并记录到`mysql_server_replication_lag_log`表中。如果`Seconds_Behind_Master` > `max_replication_lag`，表示该slave延迟很严重，ProxySQL会自动避开这种slave节点，直到`Seconds_Behind_Master` < `max_replication_lag`。  
+- **read only**：检查`mysql_replication_hostgroups`表中所有hostgroup内的节点的`read_only`值，并记录到`mysql_server_read_only_log`。如果`read_only=1`，表示只读，是一个slave，这样的节点将会自动移入`reader_hostgroup`中，如果`read_only=0`，表示可写，可能是master，这样的节点将会自动移入`writer_hostgroup`中。  
 
 
 Variables
 =========
-General variables:
-* *mysql-monitor_username*
 
-  Specifies the username that the Monitor module will use to connect to the backend. The user needs only `USAGE` privileges to connect, ping and check `read_only`. The user needs also `REPLICATION CLIENT` if it needs to monitor replication lag.
+
+通用变量：  
+- *mysql-monitor_username*
+
+  指定Monitor连接后端时使用的用户名。该用户只需具有`USAGE`权限即可完成`connect`、`ping`和`read_only`这三类检查。如果还需检查replication lag，则该用户需要具有`REPLICATION CLIENT`权限。
+
+- *mysql-monitor_password*
+
+  *mysql-monitor_username*对应的密码。  
   
-* *mysql-monitor_password*
+- *mysql-monitor_enabled*
 
-  Password for user *mysql-monitor_username*
-  
-* *mysql-monitor_enabled*
+  该变量用于启用/禁用 Monitor 模块。因为可以通过Admin管理接口直接改变Monitor的行为，所以这个变量可用来临时禁用Monitor。
 
-  It enables or disables MySQL Monitor. Since MySQL Monitor can interfere with changed applied directly on the Admin interface, this variable allows to temporary disable it.
+connect检查相关的变量：  
+- *mysql-monitor_connect_interval*
 
-Connect variables:
-* *mysql-monitor_connect_interval*
+  `connect`检查的时间间隔，毫秒。
 
-  How frequently a connect check is performed, in milliseconds.
+- *mysql-monitor_connect_timeout*
 
-* *mysql-monitor_connect_timeout*
+  Monitor模块和后端建立连接时的超时时间，毫秒。目前，这个时间会向下舍入为小于或等于此处给定值转换为秒的整数(译注：给定2200毫秒，会转换为2秒)。允许的最小值为1秒。这种懒惰的"四舍五入"行为是因为SSL连接是阻塞模型的调用。
 
-  Connection timeout in milliseconds. The current implementation rounds this value to an integer number of seconds less or equal to the original interval, with 1 second as minimum. This lazy rounding is done because SSL connections are blocking calls.
+Ping检查相关变量：  
+- *mysql-monitor_ping_interval*
 
-Ping variables:
-* *mysql-monitor_ping_interval*
+  `ping`检查的时间间隔，毫秒。
 
-  How frequently a ping check is performed, in milliseconds.
+- *mysql-monitor_ping_timeout*
 
-* *mysql-monitor_ping_timeout*
+  ping检查(等待回复)的超时时间，毫秒。
 
-  Ping timeout in milliseconds.
+- *mysql-monitor_ping_max_failures*
 
-* *mysql-monitor_ping_max_failures*
+  如果ping某后端节点时，连续失败的次数达到了`mysql-monitor_ping_max_failures`，则Monitor认为该节点不可达到，于是会通知组管理器杀掉和该节点已建立的所有连接。  
+  需要注意，connect和Ping检查都能确定某后端是否可达，所以以下两种时间都可用来确定节点是否真的故障：  
+  - *mysql-monitor_ping_max_failures* \* *mysql-monitor_connect_timeout*
+  - *mysql-monitor_ping_max_failures* \* *mysql-monitor_ping_timeout*
 
-  If a host misses *mysql-monitor_ping_max_failures* pings in a row, MySQL_Monitor informs MySQL_Hostgroup_Manager that the node is unreachable and that should immediately kill all connections.
-  It is important to note that in case a connection to the backend is not available, MySQL_Monitor will first try to connect in order to ping, therefore the time to detect a node down could be one of the two:
-  * *mysql-monitor_ping_max_failures* * *mysql-monitor_connect_timeout*
-  * *mysql-monitor_ping_max_failures* * *mysql-monitor_ping_timeout*
+Read_only检查相关变量：  
 
-Read only variables:
+- *mysql-monitor_read_only_interval*
 
-* *mysql-monitor_read_only_interval*
+  `read_only`检查的时间间隔，毫秒。
 
-  How frequently a read only check is performed, in milliseconds.
+- *mysql-monitor_read_only_timeout*
 
-* *mysql-monitor_read_only_timeout*
+  `read_only`检查超时时间，毫秒。
 
-  Read only check timeout in milliseconds.
+- *mysql-monitor_writer_is_also_reader*
 
-* *mysql-monitor_writer_is_also_reader*
+  当某节点的`read_only`值从1改为0时，该变量决定该节点是否同时存在于读、写组：
+  - *false*：该节点将从读组`reader_hostgroup`移入`writer_hostgroup`，该节点将从`reader_hostgroup`中删除。  
+  - *true*：该节点将从读组`reader_hostgroup`拷贝到`writer_hostgroup`，该节点不会从`reader_hostgroup`中删除。
 
-  When a node change its `read_only` value from 1 to 0, this variable determines if the node should be present in both hostgroups or not:
-  * *false* : node will be moved in `writer_hostgroup` and removed from `reader_hostgroup`
-  * *true* : node will be copied in `writer_hostgroup` and stay also in `reader_hostgroup`
+Replication lag检查相关的变量：  
 
-Replication lag variables:
+- *mysql-monitor_replication_lag_interval*
 
-* *mysql-monitor_replication_lag_interval*
+  replication lag检查的时间间隔，毫秒。
 
-  How frequently a replication lag check is performed, in milliseconds.
+- *mysql-monitor_replication_lag_timeout*
 
-* *mysql-monitor_replication_lag_timeout*
+  Replication lag检查的超时时间，毫秒。
 
-  Replication lag check timeout in milliseconds.
+其它变量：
 
-Other variables:
+- *mysql-monitor_history*
 
-* *mysql-monitor_history*
+  为了防止Monitor log类的表无限增长，Monitor模块会自动purge掉变量`mysql-monitor_history`(毫秒)指定时间之前的日志记录。但由于ping检查依赖于ping log表来决定某节点是否正处于丢失心跳状态，所以当`mysql-monitor_history`的值小于下面的值时，会自动调整该变量的值为以下值：  
+  - (*mysql-monitor_ping_max_failures* + 1 ) \* *mysql-monitor_ping_timeout*
 
-  To prevent that log tables grow without limit, Monitor Module will automatically purge records older than *mysql-monitor_history* milliseconds. Since ping checks relies on history table to determine if a node is missing heartbeats, the value of *mysql-monitor_history* is automatically adjusted to the follows if less than it:
-  * (*mysql-monitor_ping_max_failures* + 1 ) * *mysql-monitor_ping_timeout*
-
+(译注：即保证ping检查在完成之前，不对ping的日志表进行purge)
 
 Main Threads
 ============
-The Monitor Module has several internal threads. There are currently 5 main threads:
-* Monitor: master thread, responsible to start and coordinate all the others
-* monitor_connect_thread: main thread and scheduler for the connect checks
-* monitor_ping_thread: main thread and scheduler for the ping checks
-* monitor_read_only_thread: main thread and scheduler for the read only checks
-* monitor_replication_lag_thread: main thread and scheduler for the replication lag checks
-Up to version v1.2.0 the above threads but *Monitor* were also responsible to perform the checks
+
+Monitor模块有好几种内部线程。当前有5种main线程：  
+- Monitor：master线程，负责启动和协调其它线程。  
+- monitor_connect_thread：一个main线程，负责定期执行`connect`检查。  
+- monitor_ping_thread：一个main线程，负责定期执行`ping`检查。  
+- monitor_read_only_thread：一个main线程，负责定期执行`read_only`检查。  
+- monitor_replication_lag_thread：一个main线程，负责定期执行`replication lag`检查。  
 
 Thread Pool
 ===========
-The implementation in v1.2.0 has a limitation with SSL implementation: with SSL, `connect()` is a blocking call, causing the threads to stall while performing the connect phase.
-Version v1.2.1 tries to overcome this limitation with a new implementation. Now:
-* *Monitor* initializes a Thread Pool of workers and creates a queue;
-* *monitor_connect_thread*, *monitor_ping_thread*, *monitor_read_only_thread* and *monitor_replication_lag_thread* are producers that generate tasks and sent them to the workers using the queue;
-* the workers process the tasks and perform the requires actions;
-* if *Monitor* detects that the queue is growing too fast, it creates new temporary worker threads
+
+(Monitor的线程池)
+
+ProxySQL 1.2.0中对于使用SSL有一个限制：使用SSL时，`connect()`是一个阻塞类型的调用，会导致线程在建立连接的阶段停止。
+
+在ProxySQL 1.2.1，通过一种新的方式克服了该局限性：  
+* *Monitor*线程会初始化一个线程池，同时创建一个队列。  
+* *monitor_connect_thread*, *monitor_ping_thread*, *monitor_read_only_thread* 以及 *monitor_replication_lag_thread*，这几个线程是任务的生产者，并将生成的任务放进队列中等待消费者worker线程取走。  
+* workers线程处理这些这些任务。  
+* 如果 *Monitor* 线程探测到队列增长速度过快，将会临时创建新的worker线程。
+
+(译注：所以，除了上面5种线程，Monitor模块还有worker线程)
 
 Connection purging
 ==================
-Monitor implements its own connection pool. Connections that are alive for more than 3 * `mysql_thread___monitor_ping_interval` milliseconds are automatically purged
+
+Monitor有它自己的连接池。当连接池中空闲连接的空闲时长达到了 3 * `mysql_thread_monitor_ping_interval`(毫秒)后，该空闲连接将自动被purge。
 
 wait_timeout
 ------------
 
-To prevent that backends terminated connections, Monitor module automatically configures `wait_timeout` = `mysql_thread___monitor_ping_interval` * 10
+为了避免后端中断连接，Monitor模块自动配置`wait_timeout` = `mysql_thread_monitor_ping_interval` * 10，使得连接等待一段时间后连接自动断开。
