@@ -394,7 +394,7 @@ Warning: Using a password on the command line interface can be insecure.
 +--------+
 ```
 
-看上去一切OK。毫无疑问，该查询路由给了监听在21891端口的后端节点上，这是master节点，因为用户msanbox的默认组为hostgroup1，hhostgroup1是写组。
+看上去一切OK。毫无疑问，该查询路由给了监听在21891端口的后端节点上，这是master节点，因为用户msanbox的默认组为hostgroup1，而hostgroup1是写组。
 
 ## Functional tests
 
