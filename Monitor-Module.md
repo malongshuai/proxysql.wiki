@@ -127,9 +127,11 @@ ProxySQL 1.2.0中对于使用SSL有一个限制：使用SSL时，`connect()`是�
 Connection purging
 ==================
 
-Monitor有它自己的连接池。当连接池中空闲连接的空闲时长达到了 3 * `mysql_thread_monitor_ping_interval`(毫秒)后，该空闲连接将自动被purge。
+Monitor有它自己的连接池。当连接池中空闲连接的空闲时长达到了 3 * `mysql-monitor_ping_interval`(毫秒)后，该空闲连接将自动被purge。
+
+(译注：这个变量的默认值为60000毫秒，即1分钟，所以monitor模块连接池中的每个空闲连接最长空闲3分钟，)
 
 wait_timeout
 ------------
 
-为了避免后端中断连接，Monitor模块自动配置`wait_timeout` = `mysql_thread_monitor_ping_interval` * 10，使得连接等待一段时间后连接自动断开。
+为了避免后端中断连接，Monitor模块自动配置`wait_timeout` = `mysql-monitor_ping_interval` * 10，使得连接等待一段时间后连接自动断开。
