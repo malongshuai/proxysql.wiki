@@ -1,6 +1,6 @@
 ### The `stats` database
 
-这个数据库包含了ProxySQL收集的关于其内部功能的指标。通过这个数据库，你可以直到触发某个计数器的频率，途经ProxySQL的查询执行次数等等。
+这个数据库包含了ProxySQL收集的关于其内部功能的指标。通过这个数据库，你可以知道触发某个计数器的频率，途经ProxySQL的查询执行次数等等。
 
 使用`admin-stats_credentials`用户连接到Admin管理接口也可以访问这个schema。
 
