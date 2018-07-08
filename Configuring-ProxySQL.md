@@ -78,7 +78,7 @@ __DISK__ 表示的是一个在磁盘上的SQLite3数据库，默认位置为`$(D
 
 **注意**：ProxySQL 1.4.4引入了两个新的**通用变量(general variables)**，它们一定会从配置文件中解析。以下是一定会从传统配置文件中解析的变量，即使数据库文件已经存在。
 
-* `datadir`：该变量定义ProxySQL的数据目录，数据库文件、日子还以及其它一些文件都会存放到这个目录下。
+* `datadir`：该变量定义ProxySQL的数据目录，数据库文件、日志以及其它一些文件都会存放到这个目录下。
 * `restart_on_missing_heartbeats`：(1.4.4版本引入)如果MySQL线程丢失了心跳，ProxySQL将发送一个`SIGABRT`信号并重启这个线程。默认值为10。见[watchdog](https://github.com/malongshuai/proxysql/wiki/Watchdog)。
 * `execute_on_exit_failure`：(1.4.4版本引入)如果设置了该变量，ProxySQL父进程将在每次ProxySQL崩溃的时候执行已经定义好的脚本。建议使用它来生成一些崩溃时的警告和日志。注意，ProxySQL的重启速度可能只有几毫秒，因此很多其它的监控工具可能无法探测到ProxySQL的一次普通故障，此时可使用该变量。
 
