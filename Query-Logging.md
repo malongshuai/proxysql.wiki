@@ -16,7 +16,7 @@ LOAD MYSQL VARIABLES TO RUNTIME;
 SAVE MYSQL VARIABLES TO DISK;
 ```
 
-再然后，创建查询规则来匹配想要记录的日子还。如果要记录所有查询，很简单的一个设置即可：  
+再然后，创建查询规则来匹配想要记录的日志。如果要记录所有查询，很简单的一个设置即可：  
 ```sql
 INSERT INTO mysql_query_rules (rule_id, active, match_digest, log,apply) VALUES (1,1,'.',1,0);
 ```
