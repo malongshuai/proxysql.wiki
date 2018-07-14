@@ -135,7 +135,7 @@ Admin> SELECT * FROM stats_mysql_global WHERE Variable_Name LIKE 'Query_Cache%';
 * `Query_Cache_Memory_bytes`：查询结果集已成功缓存在内存中的总大小，不包含那些元数据；  
 * `Query_Cache_count_GET`：从查询缓存中取数据的请求总次数(GET requests)；  
 * `Query_Cache_count_GET_OK`：成功从缓存中GET到缓存的请求总次数(即命中缓存且缓存未过期)；  
-* `Query_Cache_count_SET`：缓存到查询缓存中的结果集总数(译注：即有多少各查询的结果集进行了缓存)；  
+* `Query_Cache_count_SET`：缓存到查询缓存中的结果集总数(译注：即有多少个查询的结果集进行了缓存)；  
 * `Query_Cache_bytes_IN`：写入到查询缓存的总数据量；  
 * `Query_Cache_bytes_OUT`：从查询缓存中取出的总数据量；  
 * `Query_Cache_Purged`：从缓存中移除(purged)的缓存结果集(缓存记录)数量；  
