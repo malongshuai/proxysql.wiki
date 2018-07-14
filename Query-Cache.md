@@ -155,7 +155,7 @@ mysql> SHOW VARIABLES LIKE 'mysql-query_cache%';
 +---------------------------+-------+
 ```
 
-**注意事项：**当前`mysql_query_cache_size_MB`不会对缓存占用空间大小进行硬限制，它只是purge线程的一个参数。
+**注意事项**：当前`mysql_query_cache_size_MB`不会对缓存占用空间大小进行硬限制，它只是purge线程的一个参数。
 
 修改该变量后，将其加载到RUNTIME使其生效：
 ```sql
