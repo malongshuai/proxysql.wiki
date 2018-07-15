@@ -2584,9 +2584,7 @@ ProxySQL用于处理MySQL流量的后台线程数。注意，还有其它类型�
 
 ### `mysql-wait_timeout`
 
-如果一个会话(即MySQL客户端和后端MySQL服务器之间的对话)的空闲时长超过此阈值，ProxySQL将杀掉该会话。
-
-If a proxy session (which is a conversation between a MySQL client and a backend MySQL server) has been idle for more than this threshold, the proxy will kill the session.
+如果一个会话(MySQL客户端和ProxySQL之间的对话)的空闲时长超过此阈值，ProxySQL将杀掉该会话。
 
 <table>
     <tr>
