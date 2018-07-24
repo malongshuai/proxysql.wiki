@@ -33,6 +33,7 @@
 - [Multiplexing](Multiplexing)
 - [查询缓存](Query-Cache)
 - [Monitor模块](Monitor-Module)
+- [ProxySQL集群](ProxySQL-Cluster)
 - [设计目标](Design-Goals)
 - [FAQ](FAQ)
   - [More FAQ](Frequently-Asked-Questions)
@@ -40,7 +41,6 @@
 - **以下是无关紧要或正处于测试中的内容，不翻译**
 - [SSL configuration](SSL-Support)(不翻译)
 - [HTTP Web Server](HTTP-Web-Server)(不翻译)
-- [ProxySQL Cluster](ProxySQL-Cluster)(不翻译)
 - [Clickhouse Support](ClickHouse-Support)(不翻译)
 - [Mirroring](Mirroring)(不翻译)
 - [探测内存泄漏](Memory-leak-detection)(不翻译)
