@@ -1,8 +1,8 @@
 ## Conditions where multiplexing is disabled
 
-(什么情况下会禁用多路复用multiplexing)
+(什么情况下会禁用多路路由(multiplexing))
 
-(译注：此处的multiplexing，可以大概理解为ProxySQL不会将应该路由到同一后端主机组的语句分多路路由，例如，开启了一个事务后，这个事务中的语句应当全都路由到同一个主机组中去)
+(译注：此处的multiplexing，作用是将语句分多路路由。开启了multiplexing开关，读/写分离、按规则路由才能进行。但有时候，有些语句要求路由到同一个主机组，甚至是同一个主机组中的同一个节点上。这时会自动禁用multiplexing。禁用multiplexing后，语句会根据**同一个连接**进行路由)
 
 * 激活事务时
 
