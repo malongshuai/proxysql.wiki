@@ -136,7 +136,7 @@ Create Table: CREATE TABLE mysql_group_replication_hostgroups (
 * `backup_writer_hostgroup` - 如果后端MySQL集群有多个节点可写并设置了`max_writes`字段的值，ProxySQL将会把其余的所有节点(超出`max_writes`)都放进备写组`backup_writer_hostgroup`中作为备份节点。  
 * `reader_hostgroup` - 负责读的组。查询规则或者只具有只读权限的用户的读请求都会路由到该主机组中的节点。后端`read_only=1`的节点会分配到这个组中。  
 * `offline_hostgroup` - 当ProxySQL监控并决定了某节点为`OFFLINE`后，会将其放进组`offline_hostgroup`中。  
-* `active` - 当启用后，ProxySQL会监控该组机组，并再不同组之间合理地移动节点。  
+* `active` - 当启用后，ProxySQL会监控该主机组，并在不同组之间合理地移动节点。  
 * `max_writers` - 该字段的值决定写组`writer_hostgroup`中最大允许的节点数量，超出该数量的但允许写的节点都会放进备份组`backup_writer_hostgroup`中。  
 * `writer_is_also_reader` - 决定一个节点升级为写节点(放进`writer_hostgroup`)后是否仍然保留在`reader_hostgroup`组中提供读服务。  
 * `max_transactions_behind` - 当某节点延后于写节点时，为了防止读取到过期数据，ProxySQL可能会自动避开该节点。该字段决定最多延后写节点多少个事务(具体延后的事务数量可以从MySQL的`sys.gr_member_routing_candidate_status`表中的`transaction_behind`字段获取)，延后的事务数量超出该值时，ProxySQL就会自动避开这个节点。  
@@ -171,7 +171,7 @@ Create Table: CREATE TABLE mysql_galera_hostgroups (
 * `backup_writer_hostgroup` - 如果后端MySQL集群有多个节点可写并设置了`max_writes`字段的值，ProxySQL将会把其余的所有节点(超出`max_writes`)都放进备写组`backup_writer_hostgroup`中作为备份节点。  
 * `reader_hostgroup` - 负责读的组。查询规则或者只具有只读权限的用户的读请求都会路由到该主机组中的节点。后端`read_only=1`的节点会分配到这个组中。  
 * `offline_hostgroup` - 当ProxySQL监控并决定了某节点为`OFFLINE`后，会将其放进组`offline_hostgroup`中。  
-* `active` - 当启用后，ProxySQL会监控该组机组，并再不同组之间合理地移动节点。  
+* `active` - 当启用后，ProxySQL会监控该主机组，并在不同组之间合理地移动节点。  
 * `max_writers` - 该字段的值决定写组`writer_hostgroup`中最大允许的节点数量，超出该数量的但允许写的节点都会放进备份组`backup_writer_hostgroup`中。  
 * `writer_is_also_reader` - 决定一个节点升级为写节点(放进`writer_hostgroup`)后是否仍然保留在`reader_hostgroup`组中提供读服务。  
 * `max_transactions_behind` - 当某节点延后于写节点时，为了防止读取到过期数据，ProxySQL可能会自动避开该节点。该字段决定最多延后写节点多少个事务(具体延后的事务数量可以通过查询变量`wsrep_local_recv_queue`获取)，延后的事务数量超出该值时，ProxySQL就会自动避开这个节点。  
