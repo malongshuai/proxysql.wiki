@@ -142,6 +142,8 @@ Create Table: CREATE TABLE mysql_group_replication_hostgroups (
 * `max_transactions_behind` - 当某节点延后于写节点时，为了防止读取到过期数据，ProxySQL可能会自动避开该节点。该字段决定最多延后写节点多少个事务(具体延后的事务数量可以从MySQL的`sys.gr_member_routing_candidate_status`表中的`transaction_behind`字段获取)，延后的事务数量超出该值时，ProxySQL就会自动避开这个节点。  
 * `comment` - 该字段用于说明、注释，可随便定义。  
 
+(译注：MGR上的系统视图sys.gr_member_routing_candidate_status需要额外创建，可从[addition_to_sys.sql](https://gist.github.com/lefred/77ddbde301c72535381ae7af9f968322)下载sql脚本进行创建)
+
 ### mysql_galera_hostgroups
 
 表`mysql_galera_hostgroups`定义后端使用Galera或者PXC(Percona XtraDB Cluster)的主机组。
