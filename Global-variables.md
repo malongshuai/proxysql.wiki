@@ -22,6 +22,8 @@ SET admin-refresh_interval = 1700;
 SET admin-version = '1.1.1beta8';
 ```
 
+(译注：要查看变量的值，可以`show variables [like xxx];`或者`show global variables;`)
+
 接下来，我们将详细地解释每个变量。
 
 ## Admin变量
